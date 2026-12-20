@@ -1,0 +1,17 @@
+# Local runtime configs & personal data
+config.json
+state.json
+metadata_cache.json
+summaries_store.json
+latest_digest.md
+latest_brief_source.md
+latest_period_source.md
+pending_*.json
+DailyWorkSummary/
+
+# Python / Node caches
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+Thumbs.db

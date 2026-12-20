@@ -1,0 +1,11 @@
+{
+  "name": "daily-work-summary",
+  "displayName": "Daily Work Summary",
+  "description": "Incremental daily Antigravity conversation summary with missed-run catch-up and zero-context-pollution early trigger.",
+  "version": "1.0.0",
+  "suggestedPrompts": [
+    "/daily-summary",
+    "提前做一下今日工作总结",
+    "查看今日工作总结报告"
+  ]
+}
