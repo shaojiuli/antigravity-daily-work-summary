@@ -505,15 +505,44 @@
         <option value="openai">第三方 OpenAI 兼容 API（静默运行、不占侧边栏）</option>
       </select>
     </div>
+    <div id="antigravity-fields" style="display:block;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;background:var(--bg2);">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="form-row" style="margin-bottom:0;">
+          <label>内置模型</label>
+          <select id="cfg-agy-model">
+            <option value="gemini-helium">Gemini Helium</option>
+            <option value="gemini-4-hydrogen">Gemini Hydrogen</option>
+            <option value="gemini-4-neon">Gemini Neon</option>
+            <option value="gemini-4-carbon">Gemini Carbon</option>
+            <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+            <option value="claude-opus-5-5">Claude Opus 5.5</option>
+            <option value="gemini-pro-orchestrator">Orchestrator (Carbon)</option>
+            <option value="gemini-pro-orchestrator-neon">Orchestrator (Neon)</option>
+            <option value="flash">默认快速 (flash)</option>
+            <option value="pro">默认进阶 (pro)</option>
+          </select>
+        </div>
+        <div class="form-row" style="margin-bottom:0;">
+          <label>思考档位</label>
+          <select id="cfg-agy-effort">
+            <option value="low">Low（低）</option>
+            <option value="medium">Medium（中）</option>
+            <option value="high">High（高）</option>
+            <option value="xhigh">XHigh（超高）</option>
+          </select>
+        </div>
+      </div>
+      <div id="cfg-agy-hint" class="field-hint">实际调用：gemini-helium-medium</div>
+    </div>
     <div id="openai-fields" style="display:none;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;background:var(--bg2);">
       <div class="form-row"><label>API Base URL</label><input id="cfg-api-url" type="text" placeholder="例如 https://api.openai.com/v1" /></div>
       <div class="form-row"><label>API Key</label><input id="cfg-api-key" type="password" placeholder="sk-..." /></div>
       <div class="form-row" style="margin-bottom:0;"><label>模型名称</label><input id="cfg-api-model" type="text" placeholder="例如 gpt-4o-mini / deepseek-chat" /></div>
     </div>
-    <div class="form-row"><label>【自定义提示词】单对话阶段性总结要求</label><textarea id="cfg-sum-prompt" rows="3"></textarea></div>
-    <div class="form-row"><label>【自定义提示词】每日精简总结要求（按天汇总）</label><textarea id="cfg-brief-prompt" rows="3"></textarea></div>
-    <div class="form-row"><label>【自定义提示词】周报总结要求（月报同步参考此风格）</label><textarea id="cfg-weekly-prompt" rows="3"></textarea></div>
-    <div class="form-row"><label>【自定义提示词】每日 Gemini 元气评价语气</label><textarea id="cfg-cheer-prompt" rows="2"></textarea></div>
+    <div class="form-row"><label>【自定义提示词】单对话阶段性总结要求</label><textarea id="cfg-sum-prompt" rows="5" style="line-height:1.5;resize:vertical;"></textarea></div>
+    <div class="form-row"><label>【自定义提示词】每日精简总结要求（按天汇总）</label><textarea id="cfg-brief-prompt" rows="7" style="line-height:1.5;resize:vertical;"></textarea></div>
+    <div class="form-row"><label>【自定义提示词】周报总结要求（月报同步参考此风格）</label><textarea id="cfg-weekly-prompt" rows="5" style="line-height:1.5;resize:vertical;"></textarea></div>
+    <div class="form-row"><label>【自定义提示词】每日 Gemini 元气评价语气</label><textarea id="cfg-cheer-prompt" rows="4" style="line-height:1.5;resize:vertical;"></textarea></div>
     <div class="modal-footer">
       <button id="btn-close-modal">取消</button>
       <button id="btn-save-settings" class="btn-primary">保存设置</button>
@@ -1281,8 +1310,37 @@
         setStatus(res.message || '已处理', res.status === 'ok' ? 'success' : 'warn', 3200);
       } finally { btn.disabled = false; btn.textContent = '✦ 立即总结'; }
     };
-    const syncProviderUi = () => { $('openai-fields').style.display = $('cfg-provider').value === 'openai' ? 'block' : 'none'; };
+    const AGY_EFFORTS = {
+      'gemini-helium': ['low', 'medium', 'high', 'xhigh'],
+      'gemini-4-hydrogen': ['low', 'medium', 'high', 'xhigh'],
+      'gemini-4-neon': ['low', 'medium', 'high', 'xhigh'],
+      'gemini-4-carbon': ['low', 'medium', 'high'],
+      'claude-sonnet-5-5': ['low', 'medium', 'high'],
+      'claude-opus-5-5': ['low', 'medium', 'high'],
+    };
+    const syncAgyEffortUi = () => {
+      const m = $('cfg-agy-model').value;
+      const effSel = $('cfg-agy-effort');
+      const allowed = AGY_EFFORTS[m];
+      if (!allowed) {
+        effSel.disabled = true;
+        $('cfg-agy-hint').textContent = `实际调用：${m}（该项无独立思考档位）`;
+        return;
+      }
+      effSel.disabled = false;
+      [...effSel.options].forEach((opt) => { opt.disabled = !allowed.includes(opt.value); });
+      if (!allowed.includes(effSel.value)) effSel.value = effSel.value === 'xhigh' ? 'high' : allowed[0];
+      $('cfg-agy-hint').textContent = `实际调用：${m}-${effSel.value}`;
+    };
+    const syncProviderUi = () => {
+      const isOpenai = $('cfg-provider').value === 'openai';
+      $('openai-fields').style.display = isOpenai ? 'block' : 'none';
+      $('antigravity-fields').style.display = isOpenai ? 'none' : 'block';
+      if (!isOpenai) syncAgyEffortUi();
+    };
     $('cfg-provider').onchange = syncProviderUi;
+    $('cfg-agy-model').onchange = syncAgyEffortUi;
+    $('cfg-agy-effort').onchange = syncAgyEffortUi;
     const setSettingsOpen = (open) => {
       document.body.classList.toggle('settings-open', open);
       $('btn-settings').classList.toggle('active', open);
@@ -1303,6 +1361,8 @@
       $('cfg-auto-weekly').checked = Boolean(dash.config.enable_auto_weekly);
       $('cfg-root').value = dash.config.storage_root || '';
       $('cfg-provider').value = dash.config.api_provider || 'antigravity';
+      $('cfg-agy-model').value = dash.config.antigravity_model || 'gemini-helium';
+      $('cfg-agy-effort').value = dash.config.antigravity_effort || 'medium';
       $('cfg-api-url').value = dash.config.api_base_url || '';
       $('cfg-api-key').value = dash.config.api_key || '';
       $('cfg-api-model').value = dash.config.api_model || 'gpt-4o-mini';
@@ -1328,6 +1388,8 @@
         enable_auto_weekly: $('cfg-auto-weekly').checked,
         storage_root: $('cfg-root').value.trim(),
         api_provider: $('cfg-provider').value,
+        antigravity_model: $('cfg-agy-model').value,
+        antigravity_effort: $('cfg-agy-effort').value,
         api_base_url: $('cfg-api-url').value.trim(),
         api_key: $('cfg-api-key').value.trim(),
         api_model: $('cfg-api-model').value.trim(),

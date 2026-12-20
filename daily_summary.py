@@ -669,6 +669,28 @@ def run_third_party_api_summary(
     return days
 
 
+ANTIGRAVITY_MODEL_EFFORTS = {
+    "gemini-helium": ("low", "medium", "high", "xhigh"),
+    "gemini-4-hydrogen": ("low", "medium", "high", "xhigh"),
+    "gemini-4-neon": ("low", "medium", "high", "xhigh"),
+    "gemini-4-carbon": ("low", "medium", "high"),
+    "claude-sonnet-5-5": ("low", "medium", "high"),
+    "claude-opus-5-5": ("low", "medium", "high"),
+}
+
+
+def resolve_antigravity_model(cfg: Dict[str, Any]) -> str:
+    base = str(cfg.get("antigravity_model") or "gemini-helium").strip()
+    effort = str(cfg.get("antigravity_effort") or "medium").strip().lower()
+    if not base:
+        return "flash"
+    if base in ANTIGRAVITY_MODEL_EFFORTS:
+        allowed = ANTIGRAVITY_MODEL_EFFORTS[base]
+        eff = effort if effort in allowed else ("high" if effort == "xhigh" else allowed[0])
+        return f"{base}-{eff}"
+    return base
+
+
 def trigger_agent_conversation(prompt: str, tag: str) -> None:
     agentapi_bin = shutil.which("agentapi")
     if agentapi_bin:
@@ -680,10 +702,12 @@ def trigger_agent_conversation(prompt: str, tag: str) -> None:
     if not ls_addr:
         raise RuntimeError("Neither 'agentapi' nor ANTIGRAVITY_LS_ADDRESS is available.")
 
+    cfg = load_json(CONFIG_PATH, {})
+    model_id = resolve_antigravity_model(cfg)
     payload = json.dumps(
         {
             "title": f"Daily Work Summary ({datetime.date.today().isoformat()})",
-            "model": "flash",
+            "model": model_id,
             "tags": [tag],
             "prompt": [{"text": prompt}],
         }

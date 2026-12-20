@@ -40,7 +40,7 @@ A lightweight **Antigravity** plugin for automated, incremental daily work summa
 - **Independent Prompts & Display Toggles**:
   - Customize four separate prompt templates (conversation summary, daily brief, weekly report, and daily closing quote) right in the inline settings view.
   - Toggle closing-quote visibility **independently** for Detailed Daily and Brief Daily views via the quick pill inside the search bar.
-- **Dual Model Backends**: Run via **Antigravity built-in conversations** (with optional auto-archive of summary threads) or silently via any **OpenAI-compatible API**.
+- **Dual Model Backends**: Run via **Antigravity built-in conversations** (with selectable model & thinking effort, plus optional auto-archive of summary threads) or silently via any **OpenAI-compatible API**.
 - **Instant-Load Architecture & Cross-Pane Notifications**: The Node.js Sidecar renders immediately from cached JSON without blocking on transcript scans. Whenever a summary or historical backfill finishes in the background, both the side pane and browser view auto-refresh with a floating toast notification.
 - **Historical Backfill**: Backfill unsummarized conversations from the past N days or check **All History** without advancing the forward watermark.
 

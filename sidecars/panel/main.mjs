@@ -195,6 +195,8 @@ function getFastState(pendingConvs = -1, pendingTurns = -1) {
       weekly_prompt_template: cfg.weekly_prompt_template || '',
       cheer_prompt_template: cfg.cheer_prompt_template || '',
       api_provider: cfg.api_provider || 'antigravity',
+      antigravity_model: cfg.antigravity_model || 'gemini-helium',
+      antigravity_effort: cfg.antigravity_effort || 'medium',
       api_base_url: cfg.api_base_url || '',
       api_key: cfg.api_key || '',
       api_model: cfg.api_model || 'gpt-4o-mini',
@@ -425,6 +427,12 @@ app.api('/api/config', (data) => {
     cfg.cheer_prompt_template = String(data.cheer_prompt_template).trim();
   }
   cfg.api_provider = data.api_provider === 'openai' ? 'openai' : 'antigravity';
+  if (String(data.antigravity_model || '').trim()) {
+    cfg.antigravity_model = String(data.antigravity_model).trim();
+  }
+  if (String(data.antigravity_effort || '').trim()) {
+    cfg.antigravity_effort = String(data.antigravity_effort).trim();
+  }
   cfg.api_base_url = String(data.api_base_url || '').trim();
   cfg.api_key = String(data.api_key || '').trim();
   cfg.api_model = String(data.api_model || 'gpt-4o-mini').trim();

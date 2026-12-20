@@ -20,6 +20,8 @@
   "weekly_prompt_template": "基于本周每天的精简总结与核心工作，按项目或工作主线提炼 3~6 条本周核心产出与关键进展，语言自然简洁、直奔主题，每条独立一行。",
   "cheer_prompt_template": "用可爱、软萌的猫娘语气（适当带“喵~”、“主人”等自然口癖）对今天实际完成的工作给出一句俏皮具体的夸夸或小吐槽",
   "api_provider": "antigravity",
+  "antigravity_model": "gemini-helium",
+  "antigravity_effort": "medium",
   "api_base_url": "",
   "api_key": "",
   "api_model": "gpt-4o-mini"
