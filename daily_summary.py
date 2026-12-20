@@ -1113,7 +1113,26 @@ def check_and_run_auto_weekly(cfg: Dict[str, Any]) -> Dict[str, Any]:
     if not cfg.get("enable_auto_weekly", False):
         return {"triggered": False, "reason": "disabled"}
     tz = get_local_tz(cfg)
-    today = datetime.datetime.now(tz).date()
+    now_local = datetime.datetime.now(tz)
+    today = now_local.date()
+    target_h = int(cfg.get("target_hour", 9))
+    target_m = int(cfg.get("target_minute", 0))
+    monday_date = today - datetime.timedelta(days=today.weekday())
+    monday_target = datetime.datetime.combine(monday_date, datetime.time(target_h, target_m), tzinfo=tz)
+    if now_local < monday_target:
+        return {"triggered": False, "reason": "waiting_for_monday_target_time"}
+
+    state = load_json(STATE_PATH, {})
+    last_cutoff_raw = state.get("last_cutoff_iso")
+    if not last_cutoff_raw:
+        return {"triggered": False, "reason": "waiting_for_monday_daily_summary"}
+    try:
+        last_cutoff = parse_iso_dt(last_cutoff_raw, tz).astimezone(tz)
+    except Exception:
+        return {"triggered": False, "reason": "invalid_last_cutoff"}
+    if last_cutoff < monday_target:
+        return {"triggered": False, "reason": "waiting_for_monday_daily_summary"}
+
     prev_week_date = today - datetime.timedelta(days=7)
     prev_week_key = iso_week_key(prev_week_date.isoformat())
     store = load_store(cfg)
@@ -1123,19 +1142,18 @@ def check_and_run_auto_weekly(cfg: Dict[str, Any]) -> Dict[str, Any]:
     if not collect_period_days(store, "weekly", prev_week_key):
         return {"triggered": False, "reason": "no_days_in_prev_week", "key": prev_week_key}
 
-    state = load_json(STATE_PATH, {})
     last_auto_w = state.get("auto_weekly_triggered_key")
     last_auto_ts = state.get("auto_weekly_triggered_at", "")
     if last_auto_w == prev_week_key and last_auto_ts:
         try:
             prev_dt = parse_iso_dt(last_auto_ts, tz)
-            if (datetime.datetime.now(tz) - prev_dt).total_seconds() < 3600:
+            if (now_local - prev_dt).total_seconds() < 3600:
                 return {"triggered": False, "reason": "recently_triggered", "key": prev_week_key}
         except Exception:
             pass
 
     state["auto_weekly_triggered_key"] = prev_week_key
-    state["auto_weekly_triggered_at"] = datetime.datetime.now(tz).isoformat(timespec="seconds")
+    state["auto_weekly_triggered_at"] = now_local.isoformat(timespec="seconds")
     save_json(STATE_PATH, state)
     res = generate_period_summary("weekly", prev_week_key, cfg)
     return {"triggered": True, "key": prev_week_key, "result": res}
