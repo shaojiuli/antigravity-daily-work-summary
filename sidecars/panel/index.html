@@ -384,23 +384,23 @@
 <body>
   <div class="topbar">
     <div class="title-area">
-      <h2>每日工作总结</h2>
+      <h2 data-i18n="appTitle">每日工作总结</h2>
       <span id="schedule-pill" class="pill">每日 18:00</span>
       <button id="btn-theme" class="btn-icon" title="切换浅色 / 深色 / 跟随系统">◐</button>
     </div>
     <div class="actions">
       <div class="webui-mode-switch" title="切换详细日报、精简日报、周报或月报视图">
-        <button class="webui-mode-btn active" data-wmode="sidebar">详细日报</button>
-        <button class="webui-mode-btn" data-wmode="brief">精简日报</button>
-        <button class="webui-mode-btn" data-wmode="weekly">周报</button>
-        <button class="webui-mode-btn" data-wmode="monthly">月报</button>
+        <button class="webui-mode-btn active" data-wmode="sidebar" data-i18n="tabDetail">详细日报</button>
+        <button class="webui-mode-btn" data-wmode="brief" data-i18n="tabBrief">精简日报</button>
+        <button class="webui-mode-btn" data-wmode="weekly" data-i18n="tabWeekly">周报</button>
+        <button class="webui-mode-btn" data-wmode="monthly" data-i18n="tabMonthly">月报</button>
       </div>
-      <button id="btn-run" class="btn-primary" title="立即总结上次截止至今的新增对话">✦ 立即总结</button>
-      <button id="btn-open-webui" title="在默认浏览器打开完整项目时间轴网页版">🌐 网页版</button>
-      <button id="btn-backfill" title="补总结之前几天漏掉的历史对话">补全历史</button>
-      <button id="btn-settings">设置 &amp; 提示词</button>
+      <button id="btn-run" class="btn-primary" data-i18n="btnRun" title="立即总结上次截止至今的新增对话">✦ 立即总结</button>
+      <button id="btn-open-webui" data-i18n="btnWeb" title="在默认浏览器打开完整项目时间轴网页版">🌐 网页版</button>
+      <button id="btn-backfill" data-i18n="btnBackfill" title="补总结之前几天漏掉的历史对话">补全历史</button>
+      <button id="btn-settings" data-i18n="btnSettings">设置 &amp; 提示词</button>
       <div class="refresh-group" title="点击刷新最新总结并统计待总结的新对话">
-        <button id="btn-refresh">↻ 刷新</button>
+        <button id="btn-refresh" data-i18n="btnRefresh">↻ 刷新</button>
         <span id="pending-pill" class="pending-chip">未扫描</span>
       </div>
     </div>
@@ -408,9 +408,9 @@
 
   <div class="toolbar">
     <div class="tabs">
-      <button class="tab-btn" data-mode="single">当前对话</button>
-      <button class="tab-btn" data-mode="brief">精简日报</button>
-      <button class="tab-btn active" data-mode="all">详细日报</button>
+      <button class="tab-btn" data-mode="single" data-i18n="tabCurrent">当前对话</button>
+      <button class="tab-btn" data-mode="brief" data-i18n="tabBrief">精简日报</button>
+      <button class="tab-btn active" data-mode="all" data-i18n="tabDetail">详细日报</button>
     </div>
   </div>
 
@@ -432,84 +432,92 @@
   </div>
 
   <div id="ctx-menu" class="ctx-menu">
-    <div id="ctx-only" class="ctx-item">🔍 仅看此对话历史（折叠空白日）</div>
-    <div id="ctx-edit" class="ctx-item">✏️ 编辑总结（自动备份初版）</div>
-    <div id="ctx-orig" class="ctx-item">📜 查看最初总结（对比 / 恢复）</div>
+    <div id="ctx-only" class="ctx-item" data-i18n="ctxOnly">🔍 仅看此对话历史（折叠空白日）</div>
+    <div id="ctx-edit" class="ctx-item" data-i18n="ctxEdit">✏️ 编辑总结（自动备份初版）</div>
+    <div id="ctx-orig" class="ctx-item" data-i18n="ctxOrig">📜 查看最初总结（对比 / 恢复）</div>
   </div>
 
   <div id="proj-ctx-menu" class="ctx-menu">
-    <div id="proj-ctx-open" class="ctx-item">📂 切换到该项目面板</div>
-    <div id="proj-ctx-all" class="ctx-item">📚 返回全部总结</div>
+    <div id="proj-ctx-open" class="ctx-item" data-i18n="projOpen">📂 切换到该项目面板</div>
+    <div id="proj-ctx-all" class="ctx-item" data-i18n="projAll">📚 返回全部总结</div>
   </div>
 
   <div id="orig-modal" class="modal-backdrop">
     <div class="modal-card">
       <h3 id="orig-title">最初 AI 总结版本</h3>
       <div class="form-row">
-        <label>最初备份版本</label>
+        <label data-i18n="origLabel">最初备份版本</label>
         <div id="orig-text" style="padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg2);white-space:pre-wrap;font-size:12px;"></div>
       </div>
       <div id="orig-cur-wrap" class="form-row" style="display:none;">
-        <label>当前修改版本</label>
+        <label data-i18n="origCurLabel">当前修改版本</label>
         <div id="orig-cur-text" style="padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);white-space:pre-wrap;font-size:12px;"></div>
       </div>
       <div class="modal-footer">
-        <button id="btn-orig-restore" style="display:none;">恢复为最初版本</button>
-        <button id="btn-orig-close" class="btn-primary">关闭</button>
+        <button id="btn-orig-restore" style="display:none;" data-i18n="btnRestoreOrig">恢复为最初版本</button>
+        <button id="btn-orig-close" class="btn-primary" data-i18n="btnClose">关闭</button>
       </div>
     </div>
   </div>
 
   <div id="backfill-modal" class="modal-backdrop">
     <div class="modal-card" style="max-width:380px;">
-      <h3>补量总结历史对话</h3>
+      <h3 data-i18n="bfTitle">补量总结历史对话</h3>
       <div class="form-row">
-        <label>补量最近几天内尚未总结的对话（已总结过的会自动跳过，不影响当前水位线）</label>
+        <label data-i18n="bfLabel">补量最近几天内尚未总结的对话（已总结过的会自动跳过，不影响当前水位线）</label>
         <input id="bf-days" type="number" min="1" max="365" value="3" />
       </div>
       <div class="check-row" style="margin-bottom:14px;">
         <input id="bf-all" type="checkbox" />
-        <label for="bf-all">总结全部历史日志（跳过已总结过的对话）</label>
+        <label for="bf-all" data-i18n="bfAllLabel">总结全部历史日志（跳过已总结过的对话）</label>
       </div>
       <div class="modal-footer">
-        <button id="btn-bf-close">取消</button>
-        <button id="btn-bf-go" class="btn-primary">开始补量</button>
+        <button id="btn-bf-close" data-i18n="btnCancel">取消</button>
+        <button id="btn-bf-go" class="btn-primary" data-i18n="btnBfGo">开始补量</button>
       </div>
     </div>
   </div>
 
   <section id="settings-page" class="settings-page">
     <div class="settings-page-head">
-      <h3>系统设置 &amp; 自定义提示词</h3>
-      <button id="btn-back-from-settings" class="btn-sm">← 返回</button>
+      <h3 data-i18n="settingsTitle">系统设置 &amp; 自定义提示词</h3>
+      <button id="btn-back-from-settings" class="btn-sm" data-i18n="btnBack">← 返回</button>
     </div>
-    <div class="form-row"><label>每日固定总结时间</label><input id="cfg-time" type="time" value="18:00" /></div>
-    <div class="form-row"><label>跨凌晨分天睡眠空白阈值（小时）</label><input id="cfg-gap" type="number" min="1" max="12" step="0.5" value="5" /></div>
-    <div class="check-row"><input id="cfg-cheer" type="checkbox" checked /> <label for="cfg-cheer">开启每日结尾 Gemini 元气评价（生成开关）</label></div>
+    <div class="form-row">
+      <label data-i18n="lblLang">界面与总结语言 / Language</label>
+      <select id="cfg-lang">
+        <option value="zh">中文（简体）</option>
+        <option value="en">English</option>
+      </select>
+      <div class="field-hint" data-i18n="hintLang">切换语言时，下方提示词也会自动切换为对应语言的模板（各自独立保存）</div>
+    </div>
+    <div class="form-row"><label data-i18n="lblTime">每日固定总结时间</label><input id="cfg-time" type="time" value="18:00" /></div>
+    <div class="form-row"><label data-i18n="lblGap">跨凌晨分天睡眠空白阈值（小时）</label><input id="cfg-gap" type="number" min="1" max="12" step="0.5" value="5" /></div>
+    <div class="check-row"><input id="cfg-cheer" type="checkbox" checked /> <label for="cfg-cheer" data-i18n="lblCheerEnable">开启每日结尾 Gemini 元气评价（生成开关）</label></div>
     <div class="check-row" style="padding-left:20px;gap:14px;">
-      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="cfg-cheer-detail" type="checkbox" checked /> 在详细日报中显示</label>
-      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="cfg-cheer-brief" type="checkbox" checked /> 在精简日报中显示</label>
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="cfg-cheer-detail" type="checkbox" checked /> <span data-i18n="lblCheerDetail">在详细日报中显示</span></label>
+      <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input id="cfg-cheer-brief" type="checkbox" checked /> <span data-i18n="lblCheerBrief">在精简日报中显示</span></label>
     </div>
-    <div class="check-row"><input id="cfg-arch" type="checkbox" checked /> <label for="cfg-arch">左侧栏默认折叠已归档对话</label></div>
-    <div class="check-row"><input id="cfg-auto-arch" type="checkbox" /> <label for="cfg-auto-arch">总结完成后自动归档本次生成的总结对话</label></div>
-    <div class="check-row"><input id="cfg-auto-catchup" type="checkbox" checked /> <label for="cfg-auto-catchup">开启插件后自动检查并补全漏跑的定时总结</label></div>
-    <div class="check-row"><input id="cfg-auto-weekly" type="checkbox" checked /> <label for="cfg-auto-weekly">每周自动汇总上一完整周的周报（进入新一周时自动触发）</label></div>
+    <div class="check-row"><input id="cfg-arch" type="checkbox" checked /> <label for="cfg-arch" data-i18n="lblCollapseArch">左侧栏默认折叠已归档对话</label></div>
+    <div class="check-row"><input id="cfg-auto-arch" type="checkbox" /> <label for="cfg-auto-arch" data-i18n="lblAutoArch">总结完成后自动归档本次生成的总结对话</label></div>
+    <div class="check-row"><input id="cfg-auto-catchup" type="checkbox" checked /> <label for="cfg-auto-catchup" data-i18n="lblAutoCatchup">开启插件后自动检查并补全漏跑的定时总结</label></div>
+    <div class="check-row"><input id="cfg-auto-weekly" type="checkbox" checked /> <label for="cfg-auto-weekly" data-i18n="lblAutoWeekly">每周自动汇总上一完整周的周报（进入新一周时自动触发）</label></div>
     <div class="form-row">
-      <label>保存根目录（会自动在下方新建 DailyWorkSummary 文件夹）</label>
+      <label data-i18n="lblRoot">保存根目录（会自动在下方新建 DailyWorkSummary 文件夹）</label>
       <input id="cfg-root" type="text" placeholder="例如 ~/Documents 或 D:\DailyNotes" />
-      <div class="field-hint">将自动在所填目录下创建 DailyWorkSummary 文件夹，同时存放每日 .md 文档与数据库 summaries_store.json</div>
+      <div class="field-hint" data-i18n="hintRoot">将自动在所填目录下创建 DailyWorkSummary 文件夹，同时存放每日 .md 文档与数据库 summaries_store.json</div>
     </div>
     <div class="form-row">
-      <label>总结模型引擎</label>
+      <label data-i18n="lblProvider">总结模型引擎</label>
       <select id="cfg-provider">
-        <option value="antigravity">Antigravity 内置对话（默认）</option>
-        <option value="openai">第三方 OpenAI 兼容 API（静默运行、不占侧边栏）</option>
+        <option value="antigravity" data-i18n="optAgy">Antigravity 内置对话（默认）</option>
+        <option value="openai" data-i18n="optOpenai">第三方 OpenAI 兼容 API（静默运行、不占侧边栏）</option>
       </select>
     </div>
     <div id="antigravity-fields" style="display:block;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;background:var(--bg2);">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div class="form-row" style="margin-bottom:0;">
-          <label>内置模型</label>
+          <label data-i18n="lblAgyModel">内置模型</label>
           <select id="cfg-agy-model">
             <option value="gemini-helium">Gemini Helium</option>
             <option value="gemini-4-hydrogen">Gemini Hydrogen</option>
@@ -519,34 +527,34 @@
             <option value="claude-opus-5-5">Claude Opus 5.5</option>
             <option value="gemini-pro-orchestrator">Orchestrator (Carbon)</option>
             <option value="gemini-pro-orchestrator-neon">Orchestrator (Neon)</option>
-            <option value="flash">默认快速 (flash)</option>
-            <option value="pro">默认进阶 (pro)</option>
+            <option value="flash">flash</option>
+            <option value="pro">pro</option>
           </select>
         </div>
         <div class="form-row" style="margin-bottom:0;">
-          <label>思考档位</label>
+          <label data-i18n="lblAgyEffort">思考档位</label>
           <select id="cfg-agy-effort">
-            <option value="low">Low（低）</option>
-            <option value="medium">Medium（中）</option>
-            <option value="high">High（高）</option>
-            <option value="xhigh">XHigh（超高）</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="xhigh">XHigh</option>
           </select>
         </div>
       </div>
       <div id="cfg-agy-hint" class="field-hint">实际调用：gemini-helium-medium</div>
     </div>
     <div id="openai-fields" style="display:none;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;background:var(--bg2);">
-      <div class="form-row"><label>API Base URL</label><input id="cfg-api-url" type="text" placeholder="例如 https://api.openai.com/v1" /></div>
+      <div class="form-row"><label>API Base URL</label><input id="cfg-api-url" type="text" placeholder="https://api.openai.com/v1" /></div>
       <div class="form-row"><label>API Key</label><input id="cfg-api-key" type="password" placeholder="sk-..." /></div>
-      <div class="form-row" style="margin-bottom:0;"><label>模型名称</label><input id="cfg-api-model" type="text" placeholder="例如 gpt-4o-mini / deepseek-chat" /></div>
+      <div class="form-row" style="margin-bottom:0;"><label data-i18n="lblApiModel">模型名称</label><input id="cfg-api-model" type="text" placeholder="gpt-4o-mini / deepseek-chat" /></div>
     </div>
-    <div class="form-row"><label>【自定义提示词】单对话阶段性总结要求</label><textarea id="cfg-sum-prompt" rows="5" style="line-height:1.5;resize:vertical;"></textarea></div>
-    <div class="form-row"><label>【自定义提示词】每日精简总结要求（按天汇总）</label><textarea id="cfg-brief-prompt" rows="7" style="line-height:1.5;resize:vertical;"></textarea></div>
-    <div class="form-row"><label>【自定义提示词】周报总结要求（月报同步参考此风格）</label><textarea id="cfg-weekly-prompt" rows="5" style="line-height:1.5;resize:vertical;"></textarea></div>
-    <div class="form-row"><label>【自定义提示词】每日 Gemini 元气评价语气</label><textarea id="cfg-cheer-prompt" rows="4" style="line-height:1.5;resize:vertical;"></textarea></div>
+    <div class="form-row"><label data-i18n="lblSumPrompt">【自定义提示词】单对话阶段性总结要求</label><textarea id="cfg-sum-prompt" rows="5" style="line-height:1.5;resize:vertical;"></textarea></div>
+    <div class="form-row"><label data-i18n="lblBriefPrompt">【自定义提示词】每日精简总结要求（按天汇总）</label><textarea id="cfg-brief-prompt" rows="7" style="line-height:1.5;resize:vertical;"></textarea></div>
+    <div class="form-row"><label data-i18n="lblWeeklyPrompt">【自定义提示词】周报总结要求（月报同步参考此风格）</label><textarea id="cfg-weekly-prompt" rows="5" style="line-height:1.5;resize:vertical;"></textarea></div>
+    <div class="form-row"><label data-i18n="lblCheerPrompt">【自定义提示词】每日 Gemini 元气评价语气</label><textarea id="cfg-cheer-prompt" rows="4" style="line-height:1.5;resize:vertical;"></textarea></div>
     <div class="modal-footer">
-      <button id="btn-close-modal">取消</button>
-      <button id="btn-save-settings" class="btn-primary">保存设置</button>
+      <button id="btn-close-modal" data-i18n="btnCancel">取消</button>
+      <button id="btn-save-settings" class="btn-primary" data-i18n="btnSaveSettings">保存设置</button>
     </div>
   </section>
 
@@ -563,6 +571,99 @@
     let ctxProjTarget = '';
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const DEFAULT_PROMPTS = {
+      zh: {
+        summary: '以用户的提问和核心目的为主，用自然精简的大白话概括“想做什么、结果如何”；如果对话里做了几个小任务，尽量一句话带过；如果持续较长、包含多个明显阶段，再按阶段分条换行写出；尽量少写长英文单词、技术术语和文件路径。',
+        brief: '挑出当天最活跃的几个对话，用正常简洁的大白话按时间顺序串成一段连贯的每日总览，每做一件事就换行（不写编号、不加引号、不要浮夸语气）。例如：\n从清晨修小说目录\n把每日总结插件升级成毫秒秒开的时间轴面板\n到晚上细化额度倒计时还帮九璃调好表情包开关\n抓出小号被她防备的乌龙',
+        weekly: '基于本周每天的精简总结与核心工作，按项目或工作主线提炼 3~6 条本周核心产出与关键进展，语言自然简洁、直奔主题，每条独立一行（可用简短主线词开头，不写空话套话）。',
+        cheer: '用可爱、软萌的猫娘语气（适当带“喵~”、“主人”等自然口癖）对今天实际完成的工作给出一句俏皮具体的夸夸或小吐槽',
+      },
+      en: {
+        summary: "Focus on the user's intent and outcome in plain, concise English (what was attempted and whether it succeeded). Keep small-task threads to one sentence; split long multi-phase threads into one sentence per line. Minimize verbose file paths and unnecessary jargon.",
+        brief: "Pick the day's most active threads and weave them chronologically into a concise daily overview, one action per line (no numbering, no quotes, natural tone).",
+        weekly: 'Distill 3 to 6 key weekly outcomes and milestones by project or theme from the daily briefs. Keep each line crisp, concrete, and free of fluff.',
+        cheer: "Give a warm, playful, upbeat closing note praising today's actual progress in a cute companion tone.",
+      },
+    };
+    const I18N = {
+      zh: {
+        appTitle: '每日工作总结', tabCurrent: '当前对话', tabBrief: '精简日报', tabDetail: '详细日报',
+        tabWeekly: '周报', tabMonthly: '月报', btnRun: '✦ 立即总结', btnWeb: '🌐 网页版',
+        btnBackfill: '补全历史', btnSettings: '设置 & 提示词', btnRefresh: '↻ 刷新',
+        pendingUnchecked: '未查增量', pendingCount: (n) => `待总结: ${n}`,
+        schedulePill: (h, m, g) => `每日 ${h}:${m} · 跨凌晨(${g}h) · 去重`,
+        searchPlaceholder: '搜索对话标题、项目、总结内容或日期…（支持空格多词，Ctrl+K）',
+        ctxOnly: '🔍 仅看此对话历史（折叠空白日）', ctxEdit: '✏️ 编辑总结（自动备份初版）', ctxOrig: '📜 查看最初总结（对比 / 恢复）',
+        projOpen: '📂 切换到该项目面板', projAll: '📚 返回全部总结',
+        origLabel: '最初备份版本', origCurLabel: '当前修改版本', btnRestoreOrig: '恢复为最初版本', btnClose: '关闭',
+        bfTitle: '补量总结历史对话', bfLabel: '补量最近几天内尚未总结的对话（已总结过的会自动跳过，不影响当前水位线）',
+        bfAllLabel: '总结全部历史日志（跳过已总结过的对话）', btnCancel: '取消', btnBfGo: '开始补量',
+        settingsTitle: '系统设置 & 自定义提示词', btnBack: '← 返回',
+        lblLang: '界面与总结语言 / Language', hintLang: '切换语言时，下方提示词也会自动切换为对应语言的模板（各自独立保存）',
+        lblTime: '每日固定总结时间', lblGap: '跨凌晨分天睡眠空白阈值（小时）',
+        lblCheerEnable: '开启每日结尾 Gemini 元气评价（生成开关）', lblCheerDetail: '在详细日报中显示', lblCheerBrief: '在精简日报中显示',
+        lblCollapseArch: '左侧栏默认折叠已归档对话', lblAutoArch: '总结完成后自动归档本次生成的总结对话',
+        lblAutoCatchup: '开启插件后自动检查并补全漏跑的定时总结', lblAutoWeekly: '每周自动汇总上一完整周的周报（进入新一周时自动触发）',
+        lblRoot: '保存根目录（会自动在下方新建 DailyWorkSummary 文件夹）',
+        hintRoot: '将自动在所填目录下创建 DailyWorkSummary 文件夹，同时存放每日 .md 文档与数据库 summaries_store.json',
+        lblProvider: '总结模型引擎', optAgy: 'Antigravity 内置对话（默认）', optOpenai: '第三方 OpenAI 兼容 API（静默运行、不占侧边栏）',
+        lblAgyModel: '内置模型', lblAgyEffort: '思考档位', lblApiModel: '模型名称',
+        lblSumPrompt: '【自定义提示词】单对话阶段性总结要求', lblBriefPrompt: '【自定义提示词】每日精简总结要求（按天汇总）',
+        lblWeeklyPrompt: '【自定义提示词】周报总结要求（月报同步参考此风格）', lblCheerPrompt: '【自定义提示词】每日 Gemini 元气评价语气',
+        btnSaveSettings: '保存设置', cheerOn: '🐾 评价:开', cheerOff: '🐾 评价:关',
+        allProjects: '📚 全部项目总结', archivedGroup: (n) => `已归档 (${n})`, emptySide: '暂无对话',
+        badgeArchived: '已归档', badgeDeleted: '已删除', badgeEdited: '已编辑',
+        badgeSpan: (n) => `跨日 · ${n}天`, badgeTurns: (n) => `${n} 次`, dayConvs: (n) => `${n} 个对话`,
+        gapDays: (n) => `间隔 ${n} 天`, regenBtn: '↻ 重算',
+        emptyTimeline: '暂无总结记录，点击右上角「✦ 立即总结」即可生成。',
+        settingsSaved: '设置与自定义提示词已保存。',
+      },
+      en: {
+        appTitle: 'Daily Work Summary', tabCurrent: 'Current', tabBrief: 'Brief', tabDetail: 'Detailed',
+        tabWeekly: 'Weekly', tabMonthly: 'Monthly', btnRun: '✦ Summarize', btnWeb: '🌐 Web View',
+        btnBackfill: 'Backfill', btnSettings: 'Settings & Prompts', btnRefresh: '↻ Refresh',
+        pendingUnchecked: 'Not scanned', pendingCount: (n) => `Pending: ${n}`,
+        schedulePill: (h, m, g) => `Daily ${h}:${m} · Late-night(${g}h)`,
+        searchPlaceholder: 'Search titles, projects, summaries, or dates… (Ctrl+K)',
+        ctxOnly: '🔍 View only this thread (collapse gaps)', ctxEdit: '✏️ Edit summary (backup original)', ctxOrig: '📜 View original (compare / restore)',
+        projOpen: '📂 Switch to project panel', projAll: '📚 Back to all summaries',
+        origLabel: 'Original Backup', origCurLabel: 'Current Edited Version', btnRestoreOrig: 'Restore Original', btnClose: 'Close',
+        bfTitle: 'Backfill Historical Threads', bfLabel: 'Backfill unsummarized threads from the past N days (already summarized threads are skipped):',
+        bfAllLabel: 'Summarize all historical logs (skip already summarized)', btnCancel: 'Cancel', btnBfGo: 'Start Backfill',
+        settingsTitle: 'Settings & Custom Prompts', btnBack: '← Back',
+        lblLang: 'UI & Summary Language', hintLang: 'Switching language updates the prompt templates below to that language (saved separately).',
+        lblTime: 'Daily Scheduled Time', lblGap: 'Late-night Sleep Gap Threshold (hours)',
+        lblCheerEnable: 'Enable Daily Closing Quote Generation', lblCheerDetail: 'Show in Detailed', lblCheerBrief: 'Show in Brief',
+        lblCollapseArch: 'Collapse archived threads in sidebar by default', lblAutoArch: 'Auto-archive generated summary conversations',
+        lblAutoCatchup: 'Auto-check and catch up missed scheduled runs on startup', lblAutoWeekly: 'Auto-generate previous week summary when entering a new week',
+        lblRoot: 'Storage Root Directory (creates DailyWorkSummary subfolder)',
+        hintRoot: 'A DailyWorkSummary folder will be created here for daily/weekly/monthly .md files and summaries_store.json.',
+        lblProvider: 'Summary Model Engine', optAgy: 'Antigravity Built-in Chat (Default)', optOpenai: 'OpenAI-Compatible API (Silent, no sidebar clutter)',
+        lblAgyModel: 'Built-in Model', lblAgyEffort: 'Thinking Effort', lblApiModel: 'Model Name',
+        lblSumPrompt: '[Prompt] Per-Thread Summary Rules', lblBriefPrompt: '[Prompt] Daily Brief Summary Rules',
+        lblWeeklyPrompt: '[Prompt] Weekly Report Rules (also guides Monthly)', lblCheerPrompt: '[Prompt] Daily Closing Quote Tone',
+        btnSaveSettings: 'Save Settings', cheerOn: '🐾 Quote: On', cheerOff: '🐾 Quote: Off',
+        allProjects: '📚 All Projects', archivedGroup: (n) => `Archived (${n})`, emptySide: 'No threads',
+        badgeArchived: 'Archived', badgeDeleted: 'Deleted', badgeEdited: 'Edited',
+        badgeSpan: (n) => `${n} days`, badgeTurns: (n) => `${n} turns`, dayConvs: (n) => `${n} threads`,
+        gapDays: (n) => `${n}d gap`, regenBtn: '↻ Regen',
+        emptyTimeline: 'No summaries yet. Click "✦ Summarize" above to generate.',
+        settingsSaved: 'Settings & prompts saved.',
+      },
+    };
+    const curLang = () => (dash?.config?.ui_lang === 'en' ? 'en' : 'zh');
+    const t = (k, ...args) => {
+      const dict = I18N[curLang()] || I18N.zh;
+      const v = dict[k] ?? I18N.zh[k] ?? k;
+      return typeof v === 'function' ? v(...args) : v;
+    };
+    function applyI18n() {
+      const lang = curLang();
+      document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+      document.title = t('appTitle');
+      document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+      $('search-input').placeholder = t('searchPlaceholder');
+    }
 
     async function api(path, method = 'GET', body = undefined) {
       const res = await fetch(path, {
@@ -624,17 +725,17 @@
       if (!dash) return;
       const host = $('sidebar-content');
       const tree = dash.sidebar_tree || [];
-      if (!tree.length) { host.innerHTML = '<div class="empty-side">暂无对话</div>'; return; }
+      if (!tree.length) { host.innerHTML = `<div class="empty-side">${t('emptySide')}</div>`; return; }
       const openAttr = dash.config.collapse_archived ? '' : 'open';
       const spans = getSpanMap(dash.store?.days || {});
       const allSel = viewMode !== 'single' && viewMode !== 'project' ? 'selected' : '';
       const allBtn = `<div class="sidebar-sticky-head">
-        <div class="proj-title ${allSel}" id="btn-all-projects" style="flex:1;margin-bottom:0;"><span>📚 全部项目总结</span></div>
+        <div class="proj-title ${allSel}" id="btn-all-projects" style="flex:1;margin-bottom:0;"><span>${t('allProjects')}</span></div>
       </div>`;
       const badgeHtml = (c) => {
         const cnt = spans.get(c.conversation_id) || 0;
         const label = cnt > 99 ? '99+' : String(cnt);
-        return `<span class="days-badge ${cnt === 0 ? 'zero' : ''}" title="已总结活跃 ${cnt} 天">${label}</span>`;
+        return `<span class="days-badge ${cnt === 0 ? 'zero' : ''}" title="${cnt}">${label}</span>`;
       };
       host.innerHTML = allBtn + '<div class="sidebar-list">' + tree.map((g) => {
         const act = g.conversations.filter((c) => !c.archived);
@@ -645,7 +746,7 @@
           const sel = viewMode === 'single' && focusedConvId === c.conversation_id ? 'selected' : '';
           return `<div class="conv-item ${sel}" data-cid="${esc(c.conversation_id)}" title="${esc(c.title)}">${badgeHtml(c)}<span class="conv-name">${esc(c.title)}</span></div>`;
         }).join('');
-        const arcHtml = arc.length ? `<details class="archived-box" ${openAttr}><summary>已归档 (${arc.length})</summary>${arc.map((c) => {
+        const arcHtml = arc.length ? `<details class="archived-box" ${openAttr}><summary>${t('archivedGroup', arc.length)}</summary>${arc.map((c) => {
           const sel = viewMode === 'single' && focusedConvId === c.conversation_id ? 'selected' : '';
           return `<div class="conv-item archived ${sel}" data-cid="${esc(c.conversation_id)}" title="${esc(c.title)}">${badgeHtml(c)}<span class="conv-name">${esc(c.title)}</span></div>`;
         }).join('')}</details>` : '';
@@ -680,11 +781,11 @@
       const lastHm = (e.last_hm || (e.last_ts || '').replace('T', ' ')).slice(11, 16);
       const timeRange = firstHm && firstHm !== lastHm ? `${firstHm}~${lastHm}` : lastHm;
       const turns = e.turn_count || 1;
-      const archB = e.archived ? '<span class="badge-archived">已归档</span>' : '';
-      const delB = e.deleted ? '<span class="badge-deleted">已删除</span>' : '';
-      const spanB = span > 1 ? `<span class="badge-span">跨日 · ${span}天</span>` : '';
-      const turnsB = `<span class="badge-turns">${turns} 次</span>`;
-      const editB = e.edited ? '<span class="badge-edited">已编辑</span>' : '';
+      const archB = e.archived ? `<span class="badge-archived">${t('badgeArchived')}</span>` : '';
+      const delB = e.deleted ? `<span class="badge-deleted">${t('badgeDeleted')}</span>` : '';
+      const spanB = span > 1 ? `<span class="badge-span">${t('badgeSpan', span)}</span>` : '';
+      const turnsB = `<span class="badge-turns">${t('badgeTurns', turns)}</span>`;
+      const editB = e.edited ? `<span class="badge-edited">${t('badgeEdited')}</span>` : '';
       return `<div class="entry-card ${e.archived ? 'entry-archived' : ''}" data-day="${esc(dayKey)}" data-cid="${esc(e.conversation_id)}">
         <div class="entry-head">
           <div class="entry-title-wrap"><span class="entry-title">${hl(e.title)}</span><span class="entry-proj" data-proj="${esc(e.project)}" title="右键切换到该项目面板">${hl(e.project)}</span>${archB}${delB}${editB}</div>
@@ -695,7 +796,7 @@
     }
 
     function zigzagGapHtml(diff) {
-      return `<div class="collapsed-gap"><span class="gap-zigzag"><svg width="16" height="24" viewBox="0 0 16 24" fill="none"><path d="M8 0V5.8L3.8 9.3L12.2 14.7L8 18.2V24" stroke="var(--border)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>间隔 ${diff} 天</div>`;
+      return `<div class="collapsed-gap"><span class="gap-zigzag"><svg width="16" height="24" viewBox="0 0 16 24" fill="none"><path d="M8 0V5.8L3.8 9.3L12.2 14.7L8 18.2V24" stroke="var(--border)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>${t('gapDays', diff)}</div>`;
     }
 
     function getIsoWeekInfo(dayStr) {
@@ -749,7 +850,7 @@
           clr.style.display = 'none';
         }
       };
-      if (!dayKeys.length) { setHitCount(0); host.innerHTML = '<div class="empty-state">暂无总结记录，点击右上角「✦ 立即总结」即可生成。</div>'; return; }
+      if (!dayKeys.length) { setHitCount(0); host.innerHTML = `<div class="empty-state">${t('emptyTimeline')}</div>`; return; }
 
       if (viewMode === 'single') {
         const cid = focusedConvId || dash.active_conversation_id;
@@ -799,11 +900,11 @@
         const parts = ['<div class="timeline-track">'];
         for (const { dk, d, entries } of matchedDays) {
           const mdLabel = dk.slice(5);
-          const editB = d.brief_edited ? '<span class="badge-edited" style="margin-left:6px;">已编辑</span>' : '';
+          const editB = d.brief_edited ? `<span class="badge-edited" style="margin-left:6px;">${t('badgeEdited')}</span>` : '';
           parts.push(`<div class="day-block">
-            <div class="day-node"><div class="day-node-top"><span class="day-md">${esc(mdLabel)}</span><span class="day-dot"></span></div><div class="day-node-count">${entries.length} 个对话</div></div>
-            <div class="brief-card" data-brief-day="${esc(dk)}" title="双击编辑当日精简总结">
-              <button class="brief-regen-btn" data-regen-day="${esc(dk)}" title="基于当日已有对话重新生成精简总结">↻ 重算</button>
+            <div class="day-node"><div class="day-node-top"><span class="day-md">${esc(mdLabel)}</span><span class="day-dot"></span></div><div class="day-node-count">${t('dayConvs', entries.length)}</div></div>
+            <div class="brief-card" data-brief-day="${esc(dk)}">
+              <button class="brief-regen-btn" data-regen-day="${esc(dk)}">${t('regenBtn')}</button>
               <div class="brief-body">${renderBriefLines(d.brief_summary)}${editB}</div>
             </div>
             ${renderCheerHtml(d, 'brief')}
@@ -919,7 +1020,7 @@
         if (!entries.length) return '';
         hitEntries += entries.length;
         const mdLabel = dk.slice(5);
-        return `<div class="day-block"><div class="day-node"><div class="day-node-top"><span class="day-md">${esc(mdLabel)}</span><span class="day-dot"></span></div><div class="day-node-count">${entries.length} 个对话</div></div><div class="entries-strip">${entries.map((e) => cardHtml(dk, e, spans.get(e.conversation_id) || 1)).join('')}</div>${renderCheerHtml(d)}</div>`;
+        return `<div class="day-block"><div class="day-node"><div class="day-node-top"><span class="day-md">${esc(mdLabel)}</span><span class="day-dot"></span></div><div class="day-node-count">${t('dayConvs', entries.length)}</div></div><div class="entries-strip">${entries.map((e) => cardHtml(dk, e, spans.get(e.conversation_id) || 1)).join('')}</div>${renderCheerHtml(d)}</div>`;
       }).join('');
       setHitCount(hitEntries, '条');
       host.innerHTML = blocks ? `<div class="timeline-track">${blocks}</div>` : '<div class="empty-state">没有匹配当前搜索词的总结记录。</div>';
@@ -1120,15 +1221,16 @@
 
     function renderAll() {
       if (!dash) return;
+      applyI18n();
       const hh = String(dash.config.target_hour).padStart(2, '0');
       const mm = String(dash.config.target_minute).padStart(2, '0');
-      $('schedule-pill').textContent = `每日 ${hh}:${mm} · 跨凌晨(${dash.config.sleep_gap_hours}h) · 去重`;
+      $('schedule-pill').textContent = t('schedulePill', hh, mm, dash.config.sleep_gap_hours);
       const chip = $('pending-pill');
       if (dash.state.pending_conversations < 0) {
-        chip.textContent = '未查增量';
+        chip.textContent = t('pendingUnchecked');
         chip.className = 'pending-chip';
       } else {
-        chip.textContent = `待总结: ${dash.state.pending_conversations}`;
+        chip.textContent = t('pendingCount', dash.state.pending_conversations);
         chip.className = dash.state.pending_conversations > 0 ? 'pending-chip has-new' : 'pending-chip';
       }
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === viewMode));
@@ -1146,10 +1248,7 @@
         const shown = isBrief ? dash.config.show_cheer_in_brief !== false : dash.config.show_cheer_in_detail !== false;
         cheerBtn.style.display = 'inline-flex';
         cheerBtn.classList.toggle('on', shown);
-        cheerBtn.textContent = shown ? '🐾 评价:开' : '🐾 评价:关';
-        cheerBtn.title = shown
-          ? `点击隐藏${isBrief ? '精简日报' : '详细日报'}中的每日评价`
-          : `点击显示${isBrief ? '精简日报' : '详细日报'}中的每日评价`;
+        cheerBtn.textContent = shown ? t('cheerOn') : t('cheerOff');
       } else {
         cheerBtn.style.display = 'none';
       }
@@ -1346,12 +1445,35 @@
       document.body.classList.toggle('settings-open', open);
       $('btn-settings').classList.toggle('active', open);
     };
+    const fillPromptFieldsForLang = (lang) => {
+      const l = lang === 'en' ? 'en' : 'zh';
+      const cfg = dash?.config || {};
+      const p = DEFAULT_PROMPTS[l];
+      if (l === 'en') {
+        $('cfg-sum-prompt').value = cfg.summary_prompt_template_en || p.summary;
+        $('cfg-brief-prompt').value = cfg.brief_prompt_template_en || p.brief;
+        $('cfg-weekly-prompt').value = cfg.weekly_prompt_template_en || p.weekly;
+        $('cfg-cheer-prompt').value = cfg.cheer_prompt_template_en || p.cheer;
+      } else {
+        $('cfg-sum-prompt').value = cfg.summary_prompt_template || p.summary;
+        $('cfg-brief-prompt').value = cfg.brief_prompt_template || p.brief;
+        $('cfg-weekly-prompt').value = cfg.weekly_prompt_template || p.weekly;
+        $('cfg-cheer-prompt').value = cfg.cheer_prompt_template || p.cheer;
+      }
+    };
+    $('cfg-lang').onchange = () => {
+      if (!dash) return;
+      dash.config.ui_lang = $('cfg-lang').value === 'en' ? 'en' : 'zh';
+      applyI18n();
+      fillPromptFieldsForLang(dash.config.ui_lang);
+    };
     $('btn-settings').onclick = () => {
       if (!dash) return;
       if (document.body.classList.contains('settings-open')) {
         setSettingsOpen(false);
         return;
       }
+      $('cfg-lang').value = curLang();
       $('cfg-time').value = `${String(dash.config.target_hour).padStart(2,'0')}:${String(dash.config.target_minute).padStart(2,'0')}`;
       $('cfg-gap').value = dash.config.sleep_gap_hours;
       $('cfg-cheer').checked = dash.config.enable_cheer_quote;
@@ -1369,17 +1491,29 @@
       $('cfg-api-key').value = dash.config.api_key || '';
       $('cfg-api-model').value = dash.config.api_model || 'gpt-4o-mini';
       syncProviderUi();
-      $('cfg-sum-prompt').value = dash.config.summary_prompt_template || '';
-      $('cfg-brief-prompt').value = dash.config.brief_prompt_template || '';
-      $('cfg-weekly-prompt').value = dash.config.weekly_prompt_template || '';
-      $('cfg-cheer-prompt').value = dash.config.cheer_prompt_template || '';
+      fillPromptFieldsForLang($('cfg-lang').value);
       setSettingsOpen(true);
     };
     $('btn-close-modal').onclick = () => setSettingsOpen(false);
     $('btn-back-from-settings').onclick = () => setSettingsOpen(false);
     $('btn-save-settings').onclick = async () => {
       const [h, m] = ($('cfg-time').value || '18:00').split(':');
+      const selLang = $('cfg-lang').value === 'en' ? 'en' : 'zh';
+      const promptPatch = selLang === 'en'
+        ? {
+            summary_prompt_template_en: $('cfg-sum-prompt').value.trim(),
+            brief_prompt_template_en: $('cfg-brief-prompt').value.trim(),
+            weekly_prompt_template_en: $('cfg-weekly-prompt').value.trim(),
+            cheer_prompt_template_en: $('cfg-cheer-prompt').value.trim(),
+          }
+        : {
+            summary_prompt_template: $('cfg-sum-prompt').value.trim(),
+            brief_prompt_template: $('cfg-brief-prompt').value.trim(),
+            weekly_prompt_template: $('cfg-weekly-prompt').value.trim(),
+            cheer_prompt_template: $('cfg-cheer-prompt').value.trim(),
+          };
       dash = await api('/api/config', 'POST', {
+        ui_lang: selLang,
         target_hour: Number(h || 18), target_minute: Number(m || 0),
         sleep_gap_hours: Number($('cfg-gap').value || 4),
         enable_cheer_quote: $('cfg-cheer').checked,
@@ -1396,13 +1530,10 @@
         api_base_url: $('cfg-api-url').value.trim(),
         api_key: $('cfg-api-key').value.trim(),
         api_model: $('cfg-api-model').value.trim(),
-        summary_prompt_template: $('cfg-sum-prompt').value.trim(),
-        brief_prompt_template: $('cfg-brief-prompt').value.trim(),
-        weekly_prompt_template: $('cfg-weekly-prompt').value.trim(),
-        cheer_prompt_template: $('cfg-cheer-prompt').value.trim(),
+        ...promptPatch,
       });
       setSettingsOpen(false);
-      renderAll(); setStatus('设置与自定义提示词已保存。', 'success');
+      renderAll(); setStatus(t('settingsSaved'), 'success');
     };
     document.addEventListener('click', () => {
       $('ctx-menu').style.display = 'none';

@@ -188,6 +188,7 @@ function getFastState(pendingConvs = -1, pendingTurns = -1) {
       collapse_archived: cfg.collapse_archived !== false,
       auto_archive_summary_conv: Boolean(cfg.auto_archive_summary_conv),
       auto_catchup_on_startup: cfg.auto_catchup_on_startup !== false,
+      ui_lang: cfg.ui_lang === 'en' ? 'en' : 'zh',
       enable_auto_weekly: Boolean(cfg.enable_auto_weekly),
       storage_root: cfg.storage_root || cfg.output_dir || DEFAULT_STORAGE_ROOT,
       resolved_dir: wsDir,
@@ -195,6 +196,10 @@ function getFastState(pendingConvs = -1, pendingTurns = -1) {
       brief_prompt_template: cfg.brief_prompt_template || '',
       weekly_prompt_template: cfg.weekly_prompt_template || '',
       cheer_prompt_template: cfg.cheer_prompt_template || '',
+      summary_prompt_template_en: cfg.summary_prompt_template_en || '',
+      brief_prompt_template_en: cfg.brief_prompt_template_en || '',
+      weekly_prompt_template_en: cfg.weekly_prompt_template_en || '',
+      cheer_prompt_template_en: cfg.cheer_prompt_template_en || '',
       api_provider: cfg.api_provider || 'antigravity',
       antigravity_model: cfg.antigravity_model || 'gemini-helium',
       antigravity_effort: cfg.antigravity_effort || 'medium',
@@ -406,6 +411,7 @@ app.api('/api/config', (data) => {
   cfg.collapse_archived = Boolean(data.collapse_archived);
   cfg.auto_archive_summary_conv = Boolean(data.auto_archive_summary_conv);
   cfg.auto_catchup_on_startup = data.auto_catchup_on_startup !== false;
+  cfg.ui_lang = data.ui_lang === 'en' ? 'en' : 'zh';
   cfg.enable_auto_weekly = Boolean(data.enable_auto_weekly);
   if (String(data.storage_root || '').trim()) {
     cfg.storage_root = String(data.storage_root).trim();
@@ -427,6 +433,11 @@ app.api('/api/config', (data) => {
   }
   if (String(data.cheer_prompt_template || '').trim()) {
     cfg.cheer_prompt_template = String(data.cheer_prompt_template).trim();
+  }
+  for (const k of ['summary_prompt_template_en', 'brief_prompt_template_en', 'weekly_prompt_template_en', 'cheer_prompt_template_en']) {
+    if (typeof data[k] === 'string' && data[k].trim()) {
+      cfg[k] = data[k].trim();
+    }
   }
   cfg.api_provider = data.api_provider === 'openai' ? 'openai' : 'antigravity';
   if (String(data.antigravity_model || '').trim()) {

@@ -526,6 +526,40 @@ def should_trigger_scheduled(
     return False, "already_up_to_date_or_before_target"
 
 
+DEFAULT_PROMPTS = {
+    "zh": {
+        "summary": "以用户的提问和核心目的为主，用自然精简的大白话概括“想做什么、结果如何”；如果对话里做了几个小任务，尽量一句话带过；如果持续较长、包含多个明显阶段，再按阶段分条换行写出；尽量少写长英文单词、技术术语和文件路径。",
+        "brief": "挑出当天最活跃的几个对话，用正常简洁的大白话按时间顺序串成一段连贯的每日总览，每做一件事就换行（不写编号、不加引号、不要浮夸语气）。",
+        "weekly": "基于本周每天的精简总结与核心工作，按项目或工作主线提炼 3~6 条本周核心产出与关键进展，语言自然简洁、直奔主题，每条独立一行（可用简短主线词开头，不写空话套话）。",
+        "cheer": "用可爱、软萌的猫娘语气（适当带“喵~”、“主人”等自然口癖）对今天实际完成的工作给出一句俏皮具体的夸夸或小吐槽",
+    },
+    "en": {
+        "summary": "Focus on the user's intent and outcome in plain, concise English (what was attempted and whether it succeeded). Keep small-task threads to one sentence; split long multi-phase threads into one sentence per line. Minimize verbose file paths and unnecessary jargon.",
+        "brief": "Pick the day's most active threads and weave them chronologically into a concise daily overview, one action per line (no numbering, no quotes, natural tone).",
+        "weekly": "Distill 3 to 6 key weekly outcomes and milestones by project or theme from the daily briefs. Keep each line crisp, concrete, and free of fluff.",
+        "cheer": "Give a warm, playful, upbeat closing note praising today's actual progress in a cute companion tone.",
+    },
+}
+
+
+def get_lang(cfg: Dict[str, Any]) -> str:
+    return "en" if str(cfg.get("ui_lang") or "zh").lower() == "en" else "zh"
+
+
+def get_prompt_rule(cfg: Dict[str, Any], kind: str) -> str:
+    lang = get_lang(cfg)
+    key_map = {
+        "summary": ("summary_prompt_template_en", "summary_prompt_template"),
+        "brief": ("brief_prompt_template_en", "brief_prompt_template"),
+        "weekly": ("weekly_prompt_template_en", "weekly_prompt_template"),
+        "cheer": ("cheer_prompt_template_en", "cheer_prompt_template"),
+    }
+    en_k, zh_k = key_map[kind]
+    if lang == "en":
+        return (cfg.get(en_k) or DEFAULT_PROMPTS["en"][kind]).strip()
+    return (cfg.get(zh_k) or DEFAULT_PROMPTS["zh"][kind]).strip()
+
+
 def build_agent_prompt(
     digest_path: Path,
     cutoff_start: datetime.datetime,
@@ -535,20 +569,23 @@ def build_agent_prompt(
 ) -> str:
     tag = cfg.get("summary_tag", "daily-work-summary")
     cutoff_iso = cutoff_end.isoformat(timespec="seconds")
-    summary_rule = cfg.get(
-        "summary_prompt_template",
-        "对每个对话只用一句简练的话概括做了什么；如果涉及多方面内容或持续较长时间，按阶段分条换行写出，每行一句话。",
-    )
-    brief_rule = cfg.get(
-        "brief_prompt_template",
-        "挑出当天最活跃的几个对话，用正常简洁的大白话按时间顺序串成一段连贯的每日总览，每做一件事就换行（不写编号、不加引号）。",
-    )
+    lang = get_lang(cfg)
+    summary_rule = get_prompt_rule(cfg, "summary")
+    brief_rule = get_prompt_rule(cfg, "brief")
     cheer_enabled = bool(cfg.get("enable_cheer_quote", True))
-    cheer_rule = (
-        f"并为每个逻辑日生成一句 `cheer_quote`（{cfg.get('cheer_prompt_template', '简单元气地评价当日工作')}）。"
-        if cheer_enabled
-        else "不需要生成 `cheer_quote`（设为空字符串 `\"\"`）。"
-    )
+    cheer_tmpl = get_prompt_rule(cfg, "cheer")
+    if lang == "en":
+        cheer_rule = (
+            f"Generate a `cheer_quote` for each logical day ({cheer_tmpl})."
+            if cheer_enabled
+            else 'Leave `cheer_quote` as an empty string `""`.'
+        )
+    else:
+        cheer_rule = (
+            f"并为每个逻辑日生成一句 `cheer_quote`（{cheer_tmpl}）。"
+            if cheer_enabled
+            else "不需要生成 `cheer_quote`（设为空字符串 `\"\"`）。"
+        )
     staging_path = BASE_DIR / "pending_result.json"
     archive_step = (
         f"\n3) `{sys.executable} \"{Path(__file__).resolve()}\" --archive-self`"
@@ -608,27 +645,37 @@ def run_third_party_api_summary(
 
     endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
     digest_text = digest_path.read_text(encoding="utf-8")
-    summary_rule = cfg.get(
-        "summary_prompt_template",
-        "以用户的提问为主（高权重），用大白话极简概括“想做什么、做成了没有”；长对话按阶段换行，每行一句话不超过30字；尽量少写英文长单词、技术术语和文件路径。",
-    )
-    brief_rule = cfg.get(
-        "brief_prompt_template",
-        "挑出当天最活跃的几个对话，用正常简洁的大白话按时间顺序串成一段连贯的每日总览，每做一件事就换行（不写编号、不加引号）。",
-    )
+    lang = get_lang(cfg)
+    summary_rule = get_prompt_rule(cfg, "summary")
+    brief_rule = get_prompt_rule(cfg, "brief")
     cheer_enabled = bool(cfg.get("enable_cheer_quote", True))
-    cheer_rule = (
-        f"并为每个逻辑日生成一句 `cheer_quote`（{cfg.get('cheer_prompt_template', '')}）。"
-        if cheer_enabled
-        else '不需要生成 `cheer_quote`（设为空字符串 `""`）。'
-    )
-    sys_prompt = (
-        "你是工作日报总结助手。请严格只输出合法 JSON，不要包含 Markdown 代码块或其他多余文字。\n"
-        f"1. {summary_rule}\n2. 为每个逻辑日生成 `brief_summary`（{brief_rule}）。\n3. {cheer_rule}\n"
-        '输出格式：{"days": {"YYYY-MM-DD": {"entries": [{"conversation_id": "...", "title": "...", '
-        '"project": "...", "archived": false, "last_ts": "...", "last_hm": "YYYY-MM-DD HH:MM", '
-        '"summary": "第一句\\n第二句"}], "brief_summary": "第一件事\\n第二件事", "cheer_quote": "..."}}}'
-    )
+    cheer_tmpl = get_prompt_rule(cfg, "cheer")
+    if lang == "en":
+        cheer_rule = (
+            f"Generate a `cheer_quote` for each logical day ({cheer_tmpl})."
+            if cheer_enabled
+            else 'Leave `cheer_quote` as `""`.'
+        )
+        sys_prompt = (
+            "You are a daily work summary assistant. Output strictly valid JSON only, no markdown fences or extra text.\n"
+            f"1. {summary_rule}\n2. Generate `brief_summary` per day ({brief_rule}).\n3. {cheer_rule}\n"
+            'Schema: {"days": {"YYYY-MM-DD": {"entries": [{"conversation_id": "...", "title": "...", '
+            '"project": "...", "archived": false, "last_ts": "...", "last_hm": "YYYY-MM-DD HH:MM", '
+            '"summary": "Line 1\\nLine 2"}], "brief_summary": "Action 1\\nAction 2", "cheer_quote": "..."}}}'
+        )
+    else:
+        cheer_rule = (
+            f"并为每个逻辑日生成一句 `cheer_quote`（{cheer_tmpl}）。"
+            if cheer_enabled
+            else '不需要生成 `cheer_quote`（设为空字符串 `""`）。'
+        )
+        sys_prompt = (
+            "你是工作日报总结助手。请严格只输出合法 JSON，不要包含 Markdown 代码块或其他多余文字。\n"
+            f"1. {summary_rule}\n2. 为每个逻辑日生成 `brief_summary`（{brief_rule}）。\n3. {cheer_rule}\n"
+            '输出格式：{"days": {"YYYY-MM-DD": {"entries": [{"conversation_id": "...", "title": "...", '
+            '"project": "...", "archived": false, "last_ts": "...", "last_hm": "YYYY-MM-DD HH:MM", '
+            '"summary": "第一句\\n第二句"}], "brief_summary": "第一件事\\n第二件事", "cheer_quote": "..."}}}'
+        )
     req_body = json.dumps(
         {
             "model": model,
@@ -820,19 +867,15 @@ def prepare_backfill_payload(days_back: int, all_history: bool = False) -> Dict[
     digest_path = write_digest(convs, cutoff_start, now_local, int(cfg.get("max_total_chars", 40000)))
     # Build prompt without advancing the forward watermark (--no-commit).
     tag = cfg.get("summary_tag", "daily-work-summary")
-    summary_rule = cfg.get(
-        "summary_prompt_template",
-        "以用户的提问和核心目的为主，用自然精简的大白话概括“想做什么、结果如何”。",
-    )
-    brief_rule = cfg.get(
-        "brief_prompt_template",
-        "挑出当天最活跃的几个对话，用正常简洁的大白话按时间顺序串成一段连贯的每日总览，每做一件事就换行（不写编号、不加引号）。",
-    )
+    lang = get_lang(cfg)
+    summary_rule = get_prompt_rule(cfg, "summary")
+    brief_rule = get_prompt_rule(cfg, "brief")
     cheer_enabled = bool(cfg.get("enable_cheer_quote", True))
+    cheer_tmpl = get_prompt_rule(cfg, "cheer")
     cheer_rule = (
-        f"并为每个逻辑日生成一句 `cheer_quote`（{cfg.get('cheer_prompt_template', '')}）。"
+        (f"Generate `cheer_quote` per day ({cheer_tmpl})." if lang == "en" else f"并为每个逻辑日生成一句 `cheer_quote`（{cheer_tmpl}）。")
         if cheer_enabled
-        else '不需要生成 `cheer_quote`（设为空字符串 `""`）。'
+        else ('Leave `cheer_quote` as `""`.' if lang == "en" else '不需要生成 `cheer_quote`（设为空字符串 `""`）。')
     )
     staging_path = BASE_DIR / "pending_backfill.json"
     prompt = (
@@ -877,10 +920,7 @@ def regen_day_brief(day_key: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
             if s.strip():
                 lines.append(f"  {s.strip()}")
     source_text = "\n".join(lines)
-    brief_rule = cfg.get(
-        "brief_prompt_template",
-        "挑出当天最活跃的几个对话，用正常简洁的大白话按时间顺序串成一段连贯的每日总览，每做一件事就换行（不写编号、不加引号、不要浮夸语气）。",
-    )
+    brief_rule = get_prompt_rule(cfg, "brief")
 
     if cfg.get("api_provider") == "openai":
         base_url = (cfg.get("api_base_url") or "").strip().rstrip("/")
@@ -1066,12 +1106,11 @@ def generate_period_summary(kind: str, period_key: str, cfg: Dict[str, Any]) -> 
         lines.insert(3, "")
     source_text = "\n".join(lines)
 
-    default_weekly = (
-        "基于本周每天的精简总结与核心工作，按项目或工作主线提炼 3~6 条本周核心产出与关键进展，"
-        "语言自然简洁、直奔主题，每条独立一行（可用简短主线词开头，不写空话套话）。"
-    )
-    weekly_rule = (cfg.get("weekly_prompt_template") or default_weekly).strip()
-    rule = weekly_rule if kind == "weekly" else f"请按月度维度汇总全月主线成果（风格参考：{weekly_rule}，可适当扩充至 4~8 条）。"
+    weekly_rule = get_prompt_rule(cfg, "weekly")
+    if get_lang(cfg) == "en":
+        rule = weekly_rule if kind == "weekly" else f"Summarize the full month's key outcomes (style: {weekly_rule}, expand to 4~8 lines if appropriate)."
+    else:
+        rule = weekly_rule if kind == "weekly" else f"请按月度维度汇总全月主线成果（风格参考：{weekly_rule}，可适当扩充至 4~8 条）。"
 
     if cfg.get("api_provider") == "openai":
         base_url = (cfg.get("api_base_url") or "").strip().rstrip("/")
