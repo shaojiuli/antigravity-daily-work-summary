@@ -187,6 +187,7 @@ function getFastState(pendingConvs = -1, pendingTurns = -1) {
       show_cheer_in_brief: cfg.show_cheer_in_brief !== false,
       collapse_archived: cfg.collapse_archived !== false,
       auto_archive_summary_conv: Boolean(cfg.auto_archive_summary_conv),
+      auto_catchup_on_startup: cfg.auto_catchup_on_startup !== false,
       enable_auto_weekly: Boolean(cfg.enable_auto_weekly),
       storage_root: cfg.storage_root || cfg.output_dir || DEFAULT_STORAGE_ROOT,
       resolved_dir: wsDir,
@@ -404,6 +405,7 @@ app.api('/api/config', (data) => {
   cfg.show_cheer_in_brief = data.show_cheer_in_brief !== false;
   cfg.collapse_archived = Boolean(data.collapse_archived);
   cfg.auto_archive_summary_conv = Boolean(data.auto_archive_summary_conv);
+  cfg.auto_catchup_on_startup = data.auto_catchup_on_startup !== false;
   cfg.enable_auto_weekly = Boolean(data.enable_auto_weekly);
   if (String(data.storage_root || '').trim()) {
     cfg.storage_root = String(data.storage_root).trim();
@@ -540,11 +542,22 @@ app.api('/api/open-browser', async (data) => {
   return { status: 'ok', url };
 }, 'POST');
 
-// Background 10-min heartbeat for scheduled daily summary, missed-run catch-up & auto weekly summary.
-const timer = setInterval(() => {
+function runScheduledChecks() {
   void runPython([]).catch(() => {});
   void runPython(['--check-auto-weekly']).catch(() => {});
-}, 600_000);
+}
+
+// Startup catch-up check (delayed 3s so panel opens instantaneously without blocking).
+const startupTimer = setTimeout(() => {
+  const cfg = readJson(CONFIG_PATH, {});
+  if (cfg.auto_catchup_on_startup !== false) {
+    runScheduledChecks();
+  }
+}, 3000);
+startupTimer.unref?.();
+
+// Background 10-min heartbeat for scheduled daily summary, missed-run catch-up & auto weekly summary.
+const timer = setInterval(runScheduledChecks, 600_000);
 timer.unref?.();
 
 app.run();

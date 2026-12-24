@@ -10,6 +10,8 @@ A lightweight **Antigravity** plugin for automated, incremental daily work summa
 
 ## Screenshots
 
+![Animated Demo Preview](docs/demo-preview.gif)
+
 ### Browser View · Detailed Daily Report (Light Mode)
 ![Browser Detailed Report Light](docs/demo-web-detail-light.png)
 
@@ -28,7 +30,7 @@ A lightweight **Antigravity** plugin for automated, incremental daily work summa
 
 ## Key Features
 
-- **Incremental Summaries & Catch-Up**: Tracks a watermark timestamp to extract only new conversations since the last run. Runs on a configurable daily schedule (e.g., `09:00`) and automatically catches up on next startup if missed.
+- **Incremental Summaries & Startup Catch-Up**: Tracks a watermark timestamp to extract only new conversations since the last run. Runs on a configurable schedule (e.g., `09:00`), automatically checks for missed runs 3s after plugin startup, and **strictly caps catch-up to the expired schedule window** without prematurely sweeping in today's ongoing chats.
 - **Logical-Day Boundaries**: Configurable sleep-gap threshold (e.g., `4` hours) and dawn cutoff keep late-night sessions grouped under the previous working day.
 - **Four Timeline Views**:
   - **Detailed Daily**: Per-conversation cards showing staged multi-line summaries, project badge, active turn count, time range, multi-day span, and `archived` / `deleted` / `edited` badges.
@@ -46,7 +48,25 @@ A lightweight **Antigravity** plugin for automated, incremental daily work summa
 
 ---
 
-## Installation
+## Quick Install
+
+**Windows (PowerShell):**
+
+```powershell
+$p = "$env:USERPROFILE\.gemini\config\plugins\daily-work-summary"; git clone https://github.com/shaojiuli/antigravity-daily-work-summary.git $p; Copy-Item "$p\config.example.json" "$p\config.json"
+```
+
+**macOS / Linux (Bash):**
+
+```bash
+p="$HOME/.gemini/config/plugins/daily-work-summary" && git clone https://github.com/shaojiuli/antigravity-daily-work-summary.git "$p" && cp "$p/config.example.json" "$p/config.json"
+```
+
+Then enable **Daily Work Summary** in Antigravity's **Plugins** manager (requires Python 3 standard library + Node.js, no `pip install` needed).
+
+---
+
+## Detailed Setup & Usage
 
 ### 1. Place the Plugin
 

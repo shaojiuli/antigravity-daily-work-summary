@@ -10,6 +10,7 @@
   "show_cheer_in_brief": true,
   "collapse_archived": true,
   "auto_archive_summary_conv": true,
+  "auto_catchup_on_startup": true,
   "enable_auto_weekly": true,
   "storage_root": "~/Documents",
   "summary_tag": "daily-work-summary",

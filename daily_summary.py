@@ -738,30 +738,48 @@ def prepare_summary_payload(force: bool = True) -> Dict[str, Any]:
 
     if force:
         should_run, reason = True, "manual_early_summary"
+        cutoff_end = now_local
     else:
         should_run, reason = should_trigger_scheduled(now_local, last_cutoff, cfg)
+        today_target = now_local.replace(
+            hour=int(cfg.get("target_hour", 18)),
+            minute=int(cfg.get("target_minute", 0)),
+            second=0,
+            microsecond=0,
+        )
+        cutoff_end = min(now_local, today_target)
 
     if not should_run:
         return {"should_run": False, "reason": reason}
 
-    cutoff_start = last_cutoff or now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+    cutoff_start = last_cutoff or (cutoff_end - datetime.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     brain_dir = Path(cfg.get("brain_dir", str(Path.home() / ".gemini" / "antigravity" / "brain")))
-    conversations, total_turns = extract_conversations(brain_dir, cutoff_start, now_local, cfg)
+    conversations, total_turns = extract_conversations(brain_dir, cutoff_start, cutoff_end, cfg)
     if not conversations:
+        if not force:
+            save_json(
+                STATE_PATH,
+                {
+                    **state,
+                    "last_cutoff_iso": cutoff_end.isoformat(timespec="seconds"),
+                    "last_summary_date": cutoff_end.date().isoformat(),
+                    "updated_at": now_local.isoformat(timespec="seconds"),
+                },
+            )
         return {
             "should_run": False,
             "reason": "no_new_conversations",
             "window_start": cutoff_start.isoformat(timespec="seconds"),
-            "window_end": now_local.isoformat(timespec="seconds"),
+            "window_end": cutoff_end.isoformat(timespec="seconds"),
         }
 
-    digest_path = write_digest(conversations, cutoff_start, now_local, int(cfg.get("max_total_chars", 40000)), cfg)
-    prompt = build_agent_prompt(digest_path, cutoff_start, now_local, reason, cfg)
+    digest_path = write_digest(conversations, cutoff_start, cutoff_end, int(cfg.get("max_total_chars", 40000)), cfg)
+    prompt = build_agent_prompt(digest_path, cutoff_start, cutoff_end, reason, cfg)
     return {
         "should_run": True,
         "reason": reason,
         "window_start": cutoff_start.isoformat(timespec="seconds"),
-        "window_end": now_local.isoformat(timespec="seconds"),
+        "window_end": cutoff_end.isoformat(timespec="seconds"),
         "conversation_count": len(conversations),
         "turn_count": total_turns,
         "digest_path": str(digest_path),

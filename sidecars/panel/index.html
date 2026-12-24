@@ -492,6 +492,7 @@
     </div>
     <div class="check-row"><input id="cfg-arch" type="checkbox" checked /> <label for="cfg-arch">左侧栏默认折叠已归档对话</label></div>
     <div class="check-row"><input id="cfg-auto-arch" type="checkbox" /> <label for="cfg-auto-arch">总结完成后自动归档本次生成的总结对话</label></div>
+    <div class="check-row"><input id="cfg-auto-catchup" type="checkbox" checked /> <label for="cfg-auto-catchup">开启插件后自动检查并补全漏跑的定时总结</label></div>
     <div class="check-row"><input id="cfg-auto-weekly" type="checkbox" checked /> <label for="cfg-auto-weekly">每周自动汇总上一完整周的周报（进入新一周时自动触发）</label></div>
     <div class="form-row">
       <label>保存根目录（会自动在下方新建 DailyWorkSummary 文件夹）</label>
@@ -1358,6 +1359,7 @@
       $('cfg-cheer-brief').checked = dash.config.show_cheer_in_brief !== false;
       $('cfg-arch').checked = dash.config.collapse_archived;
       $('cfg-auto-arch').checked = Boolean(dash.config.auto_archive_summary_conv);
+      $('cfg-auto-catchup').checked = dash.config.auto_catchup_on_startup !== false;
       $('cfg-auto-weekly').checked = Boolean(dash.config.enable_auto_weekly);
       $('cfg-root').value = dash.config.storage_root || '';
       $('cfg-provider').value = dash.config.api_provider || 'antigravity';
@@ -1385,6 +1387,7 @@
         show_cheer_in_brief: $('cfg-cheer-brief').checked,
         collapse_archived: $('cfg-arch').checked,
         auto_archive_summary_conv: $('cfg-auto-arch').checked,
+        auto_catchup_on_startup: $('cfg-auto-catchup').checked,
         enable_auto_weekly: $('cfg-auto-weekly').checked,
         storage_root: $('cfg-root').value.trim(),
         api_provider: $('cfg-provider').value,

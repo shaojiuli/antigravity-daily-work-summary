@@ -10,6 +10,8 @@
 
 ## 界面预览
 
+![功能动态演示](docs/demo-preview.gif)
+
 ### 网页版 · 详细日报（浅色模式）
 ![网页版详细日报浅色模式](docs/demo-web-detail-light.png)
 
@@ -28,7 +30,7 @@
 
 ## 核心功能
 
-- **增量总结 & 漏跑自动补跑**：按水位线只提取上次截止之后的新增对话；支持自定义每日固定时间（如 `09:00`），若当时未运行则在下一次启动后自动补跑。
+- **增量总结 & 启动自动补漏**：按水位线只提取上次截止之后的新增对话；支持自定义每日固定时间（如 `09:00`），启动插件 3 秒后自动静默检查漏跑，且**只补录过期定时窗口，绝不提前吞入今日进行中的对话**。
 - **跨凌晨逻辑日划分**：支持配置睡眠空白阈值（如 `4` 小时）与凌晨截断小时，熬夜工作到次日凌晨的对话仍归属前一天，符合真实作息。
 - **四维度时间轴视图**：
   - **详细日报**：按对话为单元展示阶段性换行总结、所属项目标签、活跃次数、覆盖时间段、跨日天数、已归档 / 已删除 / 已编辑状态徽章。
@@ -46,7 +48,25 @@
 
 ---
 
-## 安装与使用
+## 一键安装
+
+**Windows (PowerShell):**
+
+```powershell
+$p = "$env:USERPROFILE\.gemini\config\plugins\daily-work-summary"; git clone https://github.com/shaojiuli/antigravity-daily-work-summary.git $p; Copy-Item "$p\config.example.json" "$p\config.json"
+```
+
+**macOS / Linux (Bash):**
+
+```bash
+p="$HOME/.gemini/config/plugins/daily-work-summary" && git clone https://github.com/shaojiuli/antigravity-daily-work-summary.git "$p" && cp "$p/config.example.json" "$p/config.json"
+```
+
+安装后直接在 Antigravity 的 **Plugins** 中开启 **Daily Work Summary** 即可使用（纯 Python 3 标准库 + Node.js，无需 `pip install`）。
+
+---
+
+## 详细配置与使用
 
 ### 1. 复制插件到 Antigravity 插件目录
 
