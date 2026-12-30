@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,15 +29,100 @@ function writeJson(filePath, data) {
   writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
 }
 
-function resolveWorkspaceDir(cfg) {
+function sanitizeAccountKey(account) {
+  const raw = String(account || '').trim();
+  if (!raw) return 'default';
+  return raw.replace(/[^A-Za-z0-9._@-]+/g, '_') || 'default';
+}
+
+let cachedLiveAccount = '';
+let cachedLiveAccountAt = 0;
+
+async function fetchCurrentAccount(force = false) {
+  const now = Date.now();
+  if (!force && cachedLiveAccount && now - cachedLiveAccountAt < 4000) {
+    return cachedLiveAccount;
+  }
+  const lsAddr = String(process.env.ANTIGRAVITY_LS_ADDRESS || '').trim();
+  const csrf = String(process.env.ANTIGRAVITY_CSRF_TOKEN || '').trim();
+  if (lsAddr) {
+    try {
+      const headers = { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1' };
+      if (csrf) headers['x-codeium-csrf-token'] = csrf;
+      const res = await fetch(`http://${lsAddr}/exa.language_server_pb.LanguageServerService/GetUserStatus`, {
+        method: 'POST',
+        headers,
+        body: '{}',
+        signal: AbortSignal.timeout(1200),
+      });
+      if (res.ok) {
+        const body = await res.json();
+        const us = body?.userStatus || {};
+        const email = String(us.email || us.name || '').trim();
+        if (email) {
+          cachedLiveAccount = email;
+          cachedLiveAccountAt = now;
+          return email;
+        }
+      }
+    } catch {
+      // Fallback to state.last_account below.
+    }
+  }
+  const state = readJson(STATE_PATH, {});
+  return String(state.last_account || 'default').trim() || 'default';
+}
+
+function resolveWorkspaceRoot(cfg) {
   const raw = String(cfg?.storage_root || cfg?.output_dir || DEFAULT_STORAGE_ROOT).trim();
   const baseName = raw.replace(/[\\/]+$/, '').split(/[\\/]/).pop()?.toLowerCase() || '';
   if (baseName === 'dailyworksummary' || baseName === 'daily-summaries') return raw;
   return join(raw, 'DailyWorkSummary');
 }
 
-function getStorePath(cfg) {
-  return join(resolveWorkspaceDir(cfg), 'summaries_store.json');
+function resolveWorkspaceDir(cfg, account = '') {
+  const rootDir = resolveWorkspaceRoot(cfg);
+  const accKey = sanitizeAccountKey(account || cachedLiveAccount || readJson(STATE_PATH, {}).last_account || 'default');
+  const accountsRoot = join(rootDir, 'accounts');
+  const accDir = join(accountsRoot, accKey);
+
+  // Seamless one-time migration of legacy single-account files into the first detected account.
+  const legacyStore = join(rootDir, 'summaries_store.json');
+  if (existsSync(legacyStore) && !existsSync(accountsRoot)) {
+    try {
+      mkdirSync(accDir, { recursive: true });
+      renameSync(legacyStore, join(accDir, 'summaries_store.json'));
+      for (const f of readdirSync(rootDir)) {
+        if (f.endsWith('.md')) renameSync(join(rootDir, f), join(accDir, f));
+      }
+    } catch {}
+  }
+  return accDir;
+}
+
+function getStorePath(cfg, account = '') {
+  return join(resolveWorkspaceDir(cfg, account), 'summaries_store.json');
+}
+
+function listKnownAccounts(cfg, state, activeAccount) {
+  const set = new Set();
+  if (activeAccount && activeAccount !== 'default') set.add(activeAccount);
+  for (const a of state?.known_accounts || []) {
+    if (a) set.add(String(a));
+  }
+  for (const a of Object.keys(state?.accounts || {})) {
+    if (a) set.add(a);
+  }
+  const accountsRoot = join(resolveWorkspaceRoot(cfg), 'accounts');
+  if (existsSync(accountsRoot)) {
+    try {
+      for (const entry of readdirSync(accountsRoot, { withFileTypes: true })) {
+        if (entry.isDirectory()) set.add(entry.name);
+      }
+    } catch {}
+  }
+  if (!set.size) set.add(activeAccount || 'default');
+  return [...set];
 }
 
 function exportDayMarkdown(logicalDay, dayObj, outputDir) {
@@ -160,13 +245,16 @@ function buildSidebarTree(store, metaItems) {
   }));
 }
 
-function getFastState(pendingConvs = -1, pendingTurns = -1) {
+function getFastState(pendingConvs = -1, pendingTurns = -1, requestedAccount = '', activeAccount = '') {
   const cfg = readJson(CONFIG_PATH, {});
   const state = readJson(STATE_PATH, {});
-  const wsDir = resolveWorkspaceDir(cfg);
-  const storePath = getStorePath(cfg);
+  const activeAcc = String(activeAccount || cachedLiveAccount || state.last_account || 'default').trim() || 'default';
+  const currentAcc = String(requestedAccount || activeAcc).trim() || activeAcc;
+  const wsDir = resolveWorkspaceDir(cfg, currentAcc);
+  const storePath = getStorePath(cfg, currentAcc);
   const fallbackStorePath = join(PLUGIN_ROOT, 'summaries_store.json');
-  const store = existsSync(storePath) ? readJson(storePath, { days: {} }) : readJson(fallbackStorePath, { days: {} });
+  const store = existsSync(storePath) ? readJson(storePath, { days: {} }) : (currentAcc === activeAcc && existsSync(fallbackStorePath) ? readJson(fallbackStorePath, { days: {} }) : { days: {} });
+  const accState = (state.accounts && typeof state.accounts === 'object') ? (state.accounts[currentAcc] || {}) : state;
   const metaItems = readJson(META_CACHE_PATH, { items: {} }).items || {};
   const brainDir = String(cfg.brain_dir || join(homedir(), '.gemini', 'antigravity', 'brain'));
   for (const dayObj of Object.values(store?.days || {})) {
@@ -208,9 +296,14 @@ function getFastState(pendingConvs = -1, pendingTurns = -1) {
       api_model: cfg.api_model || 'gpt-4o-mini',
     },
     state: {
-      last_cutoff_iso: state.last_cutoff_iso || '',
+      last_cutoff_iso: accState.last_cutoff_iso || '',
       pending_conversations: pendingConvs,
       pending_turns: pendingTurns,
+    },
+    account: {
+      current: currentAcc,
+      active: activeAcc,
+      known: listKnownAccounts(cfg, state, activeAcc),
     },
     active_conversation_id: findActiveConvId(metaItems, store),
     sidebar_tree: buildSidebarTree(store, metaItems),
@@ -234,23 +327,47 @@ app.page('/', () => {
   return new Response(html, { contentType: 'text/html; charset=utf-8', headers: NO_STORE });
 });
 
-app.api('/api/state', () => getFastState(-1, -1), 'GET');
+let lastAutoCheckedAccount = '';
 
-app.api('/api/scan', async () => {
+app.api('/api/state', async (_data, req) => {
+  const activeAcc = await fetchCurrentAccount();
+  let reqAcc = '';
   try {
-    const out = await runPython(['--extract-only']);
+    const u = new URL(req?.url || '/', 'http://localhost');
+    reqAcc = String(u.searchParams.get('account') || '').trim();
+  } catch {}
+  if (activeAcc && activeAcc !== lastAutoCheckedAccount) {
+    const prev = lastAutoCheckedAccount;
+    lastAutoCheckedAccount = activeAcc;
+    if (prev) {
+      const cfg = readJson(CONFIG_PATH, {});
+      if (cfg.auto_catchup_on_startup !== false) {
+        void runScheduledChecks(activeAcc);
+      }
+    }
+  }
+  return getFastState(-1, -1, reqAcc || activeAcc, activeAcc);
+}, 'GET');
+
+app.api('/api/scan', async (data) => {
+  const activeAcc = await fetchCurrentAccount(true);
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
+  try {
+    const out = await runPython(['--account', acc, '--extract-only']);
     const meta = out ? JSON.parse(out) : {};
     const convs = meta.should_run ? Number(meta.conversation_count || 0) : 0;
     const turns = meta.should_run ? Number(meta.turn_count || 0) : 0;
-    return getFastState(convs, turns);
+    return getFastState(convs, turns, acc, activeAcc);
   } catch (err) {
-    return { ...getFastState(-1, -1), error: err.message };
+    return { ...getFastState(-1, -1, acc, activeAcc), error: err.message };
   }
 }, 'POST');
 
-app.api('/api/edit', (data) => {
+app.api('/api/edit', async (data) => {
+  const activeAcc = await fetchCurrentAccount();
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   const cfg = readJson(CONFIG_PATH, {});
-  const storePath = getStorePath(cfg);
+  const storePath = getStorePath(cfg, acc);
   const store = readJson(storePath, { days: {} });
   const dayObj = store.days?.[data.logical_day];
   if (dayObj) {
@@ -259,16 +376,18 @@ app.api('/api/edit', (data) => {
       if (!entry.original_summary) entry.original_summary = entry.summary || '';
       entry.summary = String(data.new_summary || '').trim();
       entry.edited = entry.summary !== entry.original_summary;
-      exportDayMarkdown(data.logical_day, dayObj, resolveWorkspaceDir(cfg));
+      exportDayMarkdown(data.logical_day, dayObj, resolveWorkspaceDir(cfg, acc));
       writeJson(storePath, store);
     }
   }
-  return getFastState(-1, -1);
+  return getFastState(-1, -1, acc, activeAcc);
 }, 'POST');
 
-app.api('/api/restore', (data) => {
+app.api('/api/restore', async (data) => {
+  const activeAcc = await fetchCurrentAccount();
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   const cfg = readJson(CONFIG_PATH, {});
-  const storePath = getStorePath(cfg);
+  const storePath = getStorePath(cfg, acc);
   const store = readJson(storePath, { days: {} });
   const dayObj = store.days?.[data.logical_day];
   if (dayObj) {
@@ -276,54 +395,60 @@ app.api('/api/restore', (data) => {
     if (entry && entry.original_summary) {
       entry.summary = entry.original_summary;
       entry.edited = false;
-      exportDayMarkdown(data.logical_day, dayObj, resolveWorkspaceDir(cfg));
+      exportDayMarkdown(data.logical_day, dayObj, resolveWorkspaceDir(cfg, acc));
       writeJson(storePath, store);
     }
   }
-  return getFastState(-1, -1);
+  return getFastState(-1, -1, acc, activeAcc);
 }, 'POST');
 
-app.api('/api/edit-brief', (data) => {
+app.api('/api/edit-brief', async (data) => {
+  const activeAcc = await fetchCurrentAccount();
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   const cfg = readJson(CONFIG_PATH, {});
-  const storePath = getStorePath(cfg);
+  const storePath = getStorePath(cfg, acc);
   const store = readJson(storePath, { days: {} });
   const dayObj = store.days?.[data.logical_day];
   if (dayObj) {
     if (!dayObj.original_brief_summary) dayObj.original_brief_summary = dayObj.brief_summary || '';
     dayObj.brief_summary = String(data.new_brief || '').trim();
     dayObj.brief_edited = dayObj.brief_summary !== dayObj.original_brief_summary;
-    exportDayMarkdown(data.logical_day, dayObj, resolveWorkspaceDir(cfg));
+    exportDayMarkdown(data.logical_day, dayObj, resolveWorkspaceDir(cfg, acc));
     writeJson(storePath, store);
   }
-  return getFastState(-1, -1);
+  return getFastState(-1, -1, acc, activeAcc);
 }, 'POST');
 
-app.api('/api/restore-brief', (data) => {
+app.api('/api/restore-brief', async (data) => {
+  const activeAcc = await fetchCurrentAccount();
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   const cfg = readJson(CONFIG_PATH, {});
-  const storePath = getStorePath(cfg);
+  const storePath = getStorePath(cfg, acc);
   const store = readJson(storePath, { days: {} });
   const dayObj = store.days?.[data.logical_day];
   if (dayObj && dayObj.original_brief_summary) {
     dayObj.brief_summary = dayObj.original_brief_summary;
     dayObj.brief_edited = false;
-    exportDayMarkdown(data.logical_day, dayObj, resolveWorkspaceDir(cfg));
+    exportDayMarkdown(data.logical_day, dayObj, resolveWorkspaceDir(cfg, acc));
     writeJson(storePath, store);
   }
-  return getFastState(-1, -1);
+  return getFastState(-1, -1, acc, activeAcc);
 }, 'POST');
 
 app.api('/api/regen-brief', async (data) => {
+  const activeAcc = await fetchCurrentAccount();
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   const day = String(data?.logical_day || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
     return { status: 'error', message: '日期格式无效。' };
   }
   try {
-    const out = await runPython(['--regen-brief', day]);
+    const out = await runPython(['--account', acc, '--regen-brief', day]);
     const meta = out ? JSON.parse(out) : {};
     if (meta.status === 'done') {
       return {
         status: 'done',
-        dash: getFastState(-1, -1),
+        dash: getFastState(-1, -1, acc, activeAcc),
         message: `✅ 已重新生成 ${day} 的每日精简总结！`,
       };
     }
@@ -340,17 +465,19 @@ app.api('/api/regen-brief', async (data) => {
 }, 'POST');
 
 app.api('/api/generate-period', async (data) => {
+  const activeAcc = await fetchCurrentAccount();
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   const kind = data?.kind === 'monthly' ? 'monthly' : 'weekly';
   const key = String(data?.key || '').trim();
   if (!key) return { status: 'error', message: '缺少周期标识。' };
   const label = kind === 'weekly' ? '周报' : '月报';
   try {
-    const out = await runPython(['--period-kind', kind, '--period-key', key]);
+    const out = await runPython(['--account', acc, '--period-kind', kind, '--period-key', key]);
     const meta = out ? JSON.parse(out) : {};
     if (meta.status === 'done') {
       return {
         status: 'done',
-        dash: getFastState(-1, -1),
+        dash: getFastState(-1, -1, acc, activeAcc),
         message: `✅ 已生成 ${key} ${label}！`,
       };
     }
@@ -366,37 +493,41 @@ app.api('/api/generate-period', async (data) => {
   }
 }, 'POST');
 
-app.api('/api/edit-period', (data) => {
+app.api('/api/edit-period', async (data) => {
+  const activeAcc = await fetchCurrentAccount();
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   const kind = data?.kind === 'monthly' ? 'monthly' : 'weekly';
   const key = String(data?.key || '').trim();
   const cfg = readJson(CONFIG_PATH, {});
-  const storePath = getStorePath(cfg);
+  const storePath = getStorePath(cfg, acc);
   const store = readJson(storePath, { days: {}, periods: {} });
   const obj = store.periods?.[kind]?.[key];
   if (obj) {
     if (!obj.original_summary) obj.original_summary = obj.summary || '';
     obj.summary = String(data.new_summary || '').trim();
     obj.edited = obj.summary !== obj.original_summary;
-    exportPeriodMarkdown(kind, obj, resolveWorkspaceDir(cfg));
+    exportPeriodMarkdown(kind, obj, resolveWorkspaceDir(cfg, acc));
     writeJson(storePath, store);
   }
-  return getFastState(-1, -1);
+  return getFastState(-1, -1, acc, activeAcc);
 }, 'POST');
 
-app.api('/api/restore-period', (data) => {
+app.api('/api/restore-period', async (data) => {
+  const activeAcc = await fetchCurrentAccount();
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   const kind = data?.kind === 'monthly' ? 'monthly' : 'weekly';
   const key = String(data?.key || '').trim();
   const cfg = readJson(CONFIG_PATH, {});
-  const storePath = getStorePath(cfg);
+  const storePath = getStorePath(cfg, acc);
   const store = readJson(storePath, { days: {}, periods: {} });
   const obj = store.periods?.[kind]?.[key];
   if (obj && obj.original_summary) {
     obj.summary = obj.original_summary;
     obj.edited = false;
-    exportPeriodMarkdown(kind, obj, resolveWorkspaceDir(cfg));
+    exportPeriodMarkdown(kind, obj, resolveWorkspaceDir(cfg, acc));
     writeJson(storePath, store);
   }
-  return getFastState(-1, -1);
+  return getFastState(-1, -1, acc, activeAcc);
 }, 'POST');
 
 app.api('/api/config', (data) => {
@@ -453,19 +584,21 @@ app.api('/api/config', (data) => {
   return getFastState(-1, -1);
 }, 'POST');
 
-app.api('/api/run', async () => {
+app.api('/api/run', async (data) => {
+  const activeAcc = await fetchCurrentAccount(true);
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   try {
-    const out = await runPython(['--extract-only']);
+    const out = await runPython(['--account', acc, '--extract-only']);
     const meta = out ? JSON.parse(out) : {};
     if (!meta.should_run) {
       return { status: 'empty', message: '自上次总结以来暂无新对话。' };
     }
     const cfg = readJson(CONFIG_PATH, {});
-    await runPython(['--force']);
+    await runPython(['--account', acc, '--force']);
     if (cfg.api_provider === 'openai') {
       return {
         status: 'done',
-        dash: getFastState(0, 0),
+        dash: getFastState(0, 0, acc, activeAcc),
         message: `已通过第三方 API 静默完成总结（${meta.conversation_count || 0} 个对话），结果已刷新。`,
       };
     }
@@ -480,9 +613,11 @@ app.api('/api/run', async () => {
 }, 'POST');
 
 app.api('/api/backfill', async (data) => {
+  const activeAcc = await fetchCurrentAccount(true);
+  const acc = String(data?.account || activeAcc).trim() || activeAcc;
   const isAll = Boolean(data?.all);
   const days = Math.max(1, Math.min(365, Number(data?.days || 3)));
-  const scopeArgs = isAll ? ['--backfill-all'] : ['--backfill-days', String(days)];
+  const scopeArgs = isAll ? ['--account', acc, '--backfill-all'] : ['--account', acc, '--backfill-days', String(days)];
   const scopeText = isAll ? '全部历史日志' : `最近 ${days} 天`;
   try {
     const out = await runPython([...scopeArgs, '--extract-only']);
@@ -495,7 +630,7 @@ app.api('/api/backfill', async (data) => {
     if (cfg.api_provider === 'openai') {
       return {
         status: 'done',
-        dash: getFastState(-1, -1),
+        dash: getFastState(-1, -1, acc, activeAcc),
         message: `已通过第三方 API 补量总结${scopeText}的 ${meta.conversation_count || 0} 个历史对话。`,
       };
     }
@@ -553,22 +688,24 @@ app.api('/api/open-browser', async (data) => {
   return { status: 'ok', url };
 }, 'POST');
 
-function runScheduledChecks() {
-  void runPython([]).catch(() => {});
-  void runPython(['--check-auto-weekly']).catch(() => {});
+async function runScheduledChecks(explicitAcc = '') {
+  const acc = explicitAcc || (await fetchCurrentAccount(true));
+  lastAutoCheckedAccount = acc;
+  void runPython(['--account', acc]).catch(() => {});
+  void runPython(['--account', acc, '--check-auto-weekly']).catch(() => {});
 }
 
 // Startup catch-up check (delayed 3s so panel opens instantaneously without blocking).
 const startupTimer = setTimeout(() => {
   const cfg = readJson(CONFIG_PATH, {});
   if (cfg.auto_catchup_on_startup !== false) {
-    runScheduledChecks();
+    void runScheduledChecks();
   }
 }, 3000);
 startupTimer.unref?.();
 
 // Background 10-min heartbeat for scheduled daily summary, missed-run catch-up & auto weekly summary.
-const timer = setInterval(runScheduledChecks, 600_000);
+const timer = setInterval(() => { void runScheduledChecks(); }, 600_000);
 timer.unref?.();
 
 app.run();

@@ -82,6 +82,12 @@
       background: var(--mint-soft); color: var(--mint);
       border: 1px solid var(--mint-border); white-space: nowrap; font-weight: 500;
     }
+    .account-pill {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px; max-width: 175px;
+      background: var(--accent-soft); color: var(--accent);
+      border: 1px solid var(--accent-border); font-weight: 500; cursor: pointer;
+      outline: none; font-family: inherit;
+    }
     .pill-muted { background: var(--bg2); color: var(--muted); border-color: var(--border); font-weight: 400; }
     .toolbar { margin-bottom: 10px; }
     .tabs { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--bg2); padding: 3px; border-radius: 10px; border: 1px solid var(--border); }
@@ -386,6 +392,7 @@
     <div class="title-area">
       <h2 data-i18n="appTitle">每日工作总结</h2>
       <span id="schedule-pill" class="pill">每日 18:00</span>
+      <select id="account-select" class="account-pill" title="当前统计账号（切号时自动切换，也可手动查看其他账号日报）"></select>
       <button id="btn-theme" class="btn-icon" title="切换浅色 / 深色 / 跟随系统">◐</button>
     </div>
     <div class="actions">
@@ -569,6 +576,8 @@
     let collapsedProjs = new Set();
     let ctxTarget = null;
     let ctxProjTarget = '';
+    let selectedAccount = '';
+    let lastActiveAccount = '';
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const DEFAULT_PROMPTS = {
@@ -666,10 +675,19 @@
     }
 
     async function api(path, method = 'GET', body = undefined) {
-      const res = await fetch(path, {
+      let targetUrl = path;
+      let payload = body;
+      if (selectedAccount) {
+        if (method === 'GET' && path === '/api/state') {
+          targetUrl = `/api/state?account=${encodeURIComponent(selectedAccount)}`;
+        } else if (method === 'POST') {
+          payload = { ...(body || {}), account: selectedAccount };
+        }
+      }
+      const res = await fetch(targetUrl, {
         method,
-        headers: body ? { 'Content-Type': 'application/json' } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
+        headers: payload ? { 'Content-Type': 'application/json' } : undefined,
+        body: payload ? JSON.stringify(payload) : undefined,
       });
       return res.json();
     }
@@ -1222,6 +1240,18 @@
     function renderAll() {
       if (!dash) return;
       applyI18n();
+      const accSel = $('account-select');
+      const accInfo = dash.account || {};
+      const knownAccs = Array.isArray(accInfo.known) && accInfo.known.length ? accInfo.known : [accInfo.current || 'default'];
+      const curAcc = accInfo.current || knownAccs[0];
+      selectedAccount = curAcc;
+      if (!lastActiveAccount && accInfo.active) lastActiveAccount = accInfo.active;
+      accSel.innerHTML = knownAccs.map((a) => {
+        const isLive = accInfo.active && a === accInfo.active;
+        const label = a === 'default' ? (curLang() === 'en' ? 'Default Account' : '默认账号') : a;
+        const suffix = isLive ? (curLang() === 'en' ? ' (Active)' : ' (当前)') : '';
+        return `<option value="${esc(a)}" ${a === curAcc ? 'selected' : ''}>👤 ${esc(label + suffix)}</option>`;
+      }).join('');
       const hh = String(dash.config.target_hour).padStart(2, '0');
       const mm = String(dash.config.target_minute).padStart(2, '0');
       $('schedule-pill').textContent = t('schedulePill', hh, mm, dash.config.sleep_gap_hours);
@@ -1254,6 +1284,14 @@
       }
       renderSidebar(); renderTimeline();
     }
+
+    $('account-select').onchange = async () => {
+      selectedAccount = $('account-select').value || '';
+      dash = await api('/api/state');
+      syncStoreBaseline(dash);
+      renderAll();
+      setStatus(`已切换查看账号：${selectedAccount}`, 'info', 2400);
+    };
 
     $('btn-toggle-cheer').onclick = async () => {
       if (!dash) return;
@@ -1325,7 +1363,20 @@
     async function checkStoreUpdates(forceKind = '') {
       if (document.hidden) return false;
       try {
-        const next = await api('/api/state');
+        // Poll active live account if user is viewing the active account; otherwise poll selected account.
+        const isViewingActive = !selectedAccount || selectedAccount === lastActiveAccount;
+        const pollUrl = isViewingActive ? '/api/state' : `/api/state?account=${encodeURIComponent(selectedAccount)}`;
+        const next = await fetch(pollUrl).then((r) => r.json());
+        const liveAcc = next?.account?.active || '';
+        if (liveAcc && lastActiveAccount && liveAcc !== lastActiveAccount) {
+          lastActiveAccount = liveAcc;
+          selectedAccount = liveAcc;
+          dash = next;
+          syncStoreBaseline(next);
+          renderAll();
+          setStatus(`🔄 检测到已切换登录账号：${liveAcc}，已切换至该账号日报。`, 'info', 4200);
+          return true;
+        }
         const m = getStoreMetrics(next);
         const changed = (m.updatedAt && m.updatedAt !== lastKnownUpdatedAt) ||
                         (lastKnownEntryCount >= 0 && m.count !== lastKnownEntryCount);

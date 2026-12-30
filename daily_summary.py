@@ -93,15 +93,108 @@ def is_summary_automation_conv(transcript_path: Path, tag: str, meta: Optional[D
         return False
 
 
-def resolve_workspace_dir(cfg: Optional[Dict[str, Any]] = None) -> Path:
-    """Resolve the unified DailyWorkSummary folder under storage_root."""
+def sanitize_account_key(account: Optional[str]) -> str:
+    raw = str(account or "").strip()
+    if not raw:
+        return "default"
+    cleaned = re.sub(r"[^A-Za-z0-9._@-]+", "_", raw)
+    return cleaned or "default"
+
+
+def fetch_current_account() -> str:
+    """Detect currently logged-in Antigravity account email via Language Server GetUserStatus."""
+    ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS")
+    csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "")
+    if ls_addr:
+        try:
+            req = urllib.request.Request(
+                f"http://{ls_addr}/exa.language_server_pb.LanguageServerService/GetUserStatus",
+                data=b"{}",
+                headers={
+                    "Content-Type": "application/json",
+                    "Connect-Protocol-Version": "1",
+                    "x-codeium-csrf-token": csrf,
+                },
+                method="POST",
+            )
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(req, timeout=1.2) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                us = data.get("userStatus") or {}
+                email = str(us.get("email") or us.get("name") or "").strip()
+                if email:
+                    return email
+        except Exception:
+            pass
+    state = load_json(STATE_PATH, {})
+    return str(state.get("last_account") or "default").strip() or "default"
+
+
+def resolve_workspace_dir(cfg: Optional[Dict[str, Any]] = None, account: Optional[str] = None) -> Path:
+    """Resolve the account-scoped DailyWorkSummary folder under storage_root."""
     if cfg is None:
         cfg = load_json(CONFIG_PATH, {})
     raw = (cfg.get("storage_root") or cfg.get("output_dir") or str(Path.home() / "Documents")).strip()
     base = Path(raw)
-    if base.name.lower() in ("dailyworksummary", "daily-summaries"):
-        return base
-    return base / "DailyWorkSummary"
+    root_dir = base if base.name.lower() in ("dailyworksummary", "daily-summaries") else (base / "DailyWorkSummary")
+    acc_key = sanitize_account_key(account or fetch_current_account())
+    accounts_root = root_dir / "accounts"
+    acc_dir = accounts_root / acc_key
+
+    # One-time seamless migration of legacy single-account files into the first detected account folder.
+    legacy_store = root_dir / "summaries_store.json"
+    if legacy_store.exists() and not accounts_root.exists():
+        try:
+            acc_dir.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(legacy_store), str(acc_dir / "summaries_store.json"))
+            for md in root_dir.glob("*.md"):
+                shutil.move(str(md), str(acc_dir / md.name))
+        except Exception:
+            pass
+    return acc_dir
+
+
+def load_account_state(account: str) -> Dict[str, Any]:
+    raw = load_json(STATE_PATH, {})
+    accounts = raw.get("accounts")
+    if isinstance(accounts, dict):
+        return dict(accounts.get(account) or {})
+    # Migrate legacy top-level watermark into the first account.
+    if raw.get("last_cutoff_iso"):
+        return {
+            "last_cutoff_iso": raw.get("last_cutoff_iso"),
+            "last_summary_date": raw.get("last_summary_date", ""),
+            "updated_at": raw.get("updated_at", ""),
+            "auto_weekly_triggered_key": raw.get("auto_weekly_triggered_key", ""),
+            "auto_weekly_triggered_at": raw.get("auto_weekly_triggered_at", ""),
+        }
+    return {}
+
+
+def save_account_state(account: str, acc_state: Dict[str, Any]) -> None:
+    raw = load_json(STATE_PATH, {})
+    accounts = raw.get("accounts")
+    if not isinstance(accounts, dict):
+        accounts = {}
+        if raw.get("last_cutoff_iso"):
+            prev_acc = str(raw.get("last_account") or account)
+            accounts[prev_acc] = {
+                "last_cutoff_iso": raw.get("last_cutoff_iso"),
+                "last_summary_date": raw.get("last_summary_date", ""),
+                "updated_at": raw.get("updated_at", ""),
+                "auto_weekly_triggered_key": raw.get("auto_weekly_triggered_key", ""),
+                "auto_weekly_triggered_at": raw.get("auto_weekly_triggered_at", ""),
+            }
+    accounts[account] = acc_state
+    known = list(dict.fromkeys([*(raw.get("known_accounts") or []), account]))
+    save_json(
+        STATE_PATH,
+        {
+            "last_account": account,
+            "known_accounts": known,
+            "accounts": accounts,
+        },
+    )
 
 
 def load_project_name_map() -> Dict[str, str]:
@@ -147,10 +240,11 @@ def load_project_name_map() -> Dict[str, str]:
     return mapping
 
 
-def fetch_conversation_metadata(cfg: Dict[str, Any], force_refresh: bool = False) -> Dict[str, Dict[str, Any]]:
+def fetch_conversation_metadata(cfg: Dict[str, Any], force_refresh: bool = False, account: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
     """Fetch conversation titles, projects, and archived flags from ConversationService."""
-    cache = load_json(META_CACHE_PATH, {"items": {}, "fetched_at": 0})
-    items: Dict[str, Dict[str, Any]] = cache.get("items", {})
+    acc = account or fetch_current_account()
+    cache = load_json(META_CACHE_PATH, {"items": {}, "fetched_at": 0, "account": acc})
+    items: Dict[str, Dict[str, Any]] = cache.get("items", {}) if cache.get("account") in (None, acc) else {}
     now_ts = datetime.datetime.now().timestamp()
     proj_map = load_project_name_map()
 
@@ -160,8 +254,8 @@ def fetch_conversation_metadata(cfg: Dict[str, Any], force_refresh: bool = False
         if p in proj_map:
             item["project"] = proj_map[p]
 
-    if not force_refresh and items and (now_ts - float(cache.get("fetched_at", 0))) < 300:
-        save_json(META_CACHE_PATH, {"items": items, "fetched_at": cache.get("fetched_at", now_ts)})
+    if not force_refresh and items and cache.get("account") == acc and (now_ts - float(cache.get("fetched_at", 0))) < 300:
+        save_json(META_CACHE_PATH, {"items": items, "fetched_at": cache.get("fetched_at", now_ts), "account": acc})
         return items
 
     ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS")
@@ -206,7 +300,7 @@ def fetch_conversation_metadata(cfg: Dict[str, Any], force_refresh: bool = False
                 "archived": bool(ann.get("archived", False)),
                 "updateTime": state.get("updateTime", ""),
             }
-        save_json(META_CACHE_PATH, {"items": items, "fetched_at": now_ts})
+        save_json(META_CACHE_PATH, {"items": items, "fetched_at": now_ts, "account": acc})
     except Exception:
         pass
     return items
@@ -343,8 +437,9 @@ def write_digest(
     cutoff_end: datetime.datetime,
     max_total_chars: int,
     cfg: Optional[Dict[str, Any]] = None,
+    account: Optional[str] = None,
 ) -> Path:
-    store = load_store(cfg)
+    store = load_store(cfg, account)
     existing_map: Dict[Tuple[str, str], str] = {}
     for dk, dobj in (store.get("days") or {}).items():
         for e in dobj.get("entries", []):
@@ -387,12 +482,12 @@ def write_digest(
     return DIGEST_PATH
 
 
-def get_store_path(cfg: Optional[Dict[str, Any]] = None) -> Path:
-    return resolve_workspace_dir(cfg) / "summaries_store.json"
+def get_store_path(cfg: Optional[Dict[str, Any]] = None, account: Optional[str] = None) -> Path:
+    return resolve_workspace_dir(cfg, account) / "summaries_store.json"
 
 
-def load_store(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    path = get_store_path(cfg)
+def load_store(cfg: Optional[Dict[str, Any]] = None, account: Optional[str] = None) -> Dict[str, Any]:
+    path = get_store_path(cfg, account)
     if path.exists():
         return load_json(path, {"days": {}})
     if STORE_PATH.exists():
@@ -431,11 +526,12 @@ def export_day_markdown(logical_day: str, day_data: Dict[str, Any], output_dir: 
     return out_file
 
 
-def upsert_summary_results(payload: Dict[str, Any], cfg: Dict[str, Any]) -> List[str]:
+def upsert_summary_results(payload: Dict[str, Any], cfg: Dict[str, Any], account: Optional[str] = None) -> List[str]:
     """Merge AI-generated JSON entries into summaries_store.json and re-export Markdown."""
-    store = load_store(cfg)
+    acc = account or fetch_current_account()
+    store = load_store(cfg, acc)
     days = store.setdefault("days", {})
-    output_dir = resolve_workspace_dir(cfg)
+    output_dir = resolve_workspace_dir(cfg, acc)
     touched_days: List[str] = []
 
     for day_key, incoming in (payload.get("days") or {}).items():
@@ -505,7 +601,7 @@ def upsert_summary_results(payload: Dict[str, Any], cfg: Dict[str, Any]) -> List
         "days": touched_days,
         "entry_count": total_entries,
     }
-    save_json(get_store_path(cfg), store)
+    save_json(get_store_path(cfg, acc), store)
     return touched_days
 
 
@@ -566,7 +662,9 @@ def build_agent_prompt(
     cutoff_end: datetime.datetime,
     reason: str,
     cfg: Dict[str, Any],
+    account: Optional[str] = None,
 ) -> str:
+    acc = account or fetch_current_account()
     tag = cfg.get("summary_tag", "daily-work-summary")
     cutoff_iso = cutoff_end.isoformat(timespec="seconds")
     lang = get_lang(cfg)
@@ -603,8 +701,8 @@ def build_agent_prompt(
         f'"last_ts": "...", "last_hm": "YYYY-MM-DD HH:MM", "turn_count": 3, '
         f'"summary": "第一阶段做了什么\\n第二阶段做了什么"}}], "brief_summary": "第一件事\\n第二件事\\n第三件事", "cheer_quote": "..."}}}}}}\n\n'
         f"写入成功后依次执行：\n"
-        f"1) `{sys.executable} \"{Path(__file__).resolve()}\" --ingest \"{staging_path}\"`\n"
-        f"2) `{sys.executable} \"{Path(__file__).resolve()}\" --commit \"{cutoff_iso}\"`{archive_step}"
+        f"1) `{sys.executable} \"{Path(__file__).resolve()}\" --account \"{acc}\" --ingest \"{staging_path}\"`\n"
+        f"2) `{sys.executable} \"{Path(__file__).resolve()}\" --account \"{acc}\" --commit \"{cutoff_iso}\"`{archive_step}"
     )
 
 
@@ -635,6 +733,8 @@ def run_third_party_api_summary(
     cutoff_start: datetime.datetime,
     cutoff_end: datetime.datetime,
     cfg: Dict[str, Any],
+    account: Optional[str] = None,
+    advance_watermark: bool = True,
 ) -> List[str]:
     """Call an OpenAI-compatible chat completions API directly and ingest the JSON result."""
     base_url = (cfg.get("api_base_url") or "").strip().rstrip("/")
@@ -703,16 +803,20 @@ def run_third_party_api_summary(
     # Strip optional ```json ... ``` wrapper if model included it.
     match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", content, re.DOTALL)
     json_str = match.group(1) if match else content
+    acc = account or fetch_current_account()
     parsed = json.loads(json_str)
-    days = upsert_summary_results(parsed, cfg)
-    save_json(
-        STATE_PATH,
-        {
-            "last_cutoff_iso": cutoff_end.isoformat(timespec="seconds"),
-            "last_summary_date": cutoff_end.date().isoformat(),
-            "updated_at": datetime.datetime.now(get_local_tz(cfg)).isoformat(timespec="seconds"),
-        },
-    )
+    days = upsert_summary_results(parsed, cfg, acc)
+    if advance_watermark:
+        acc_state = load_account_state(acc)
+        save_account_state(
+            acc,
+            {
+                **acc_state,
+                "last_cutoff_iso": cutoff_end.isoformat(timespec="seconds"),
+                "last_summary_date": cutoff_end.date().isoformat(),
+                "updated_at": datetime.datetime.now(get_local_tz(cfg)).isoformat(timespec="seconds"),
+            },
+        )
     return days
 
 
@@ -775,11 +879,12 @@ def trigger_agent_conversation(prompt: str, tag: str) -> None:
             raise RuntimeError(f"CreateConversation failed with HTTP {resp.status}")
 
 
-def prepare_summary_payload(force: bool = True) -> Dict[str, Any]:
+def prepare_summary_payload(force: bool = True, account: Optional[str] = None) -> Dict[str, Any]:
     cfg = load_json(CONFIG_PATH, {})
     tz = get_local_tz(cfg)
     now_local = datetime.datetime.now(tz)
-    state = load_json(STATE_PATH, {})
+    acc = account or fetch_current_account()
+    state = load_account_state(acc)
     last_cutoff_raw = state.get("last_cutoff_iso")
     last_cutoff = parse_iso_dt(last_cutoff_raw, tz).astimezone(tz) if last_cutoff_raw else None
 
@@ -797,15 +902,15 @@ def prepare_summary_payload(force: bool = True) -> Dict[str, Any]:
         cutoff_end = min(now_local, today_target)
 
     if not should_run:
-        return {"should_run": False, "reason": reason}
+        return {"should_run": False, "reason": reason, "account": acc}
 
     cutoff_start = last_cutoff or (cutoff_end - datetime.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     brain_dir = Path(cfg.get("brain_dir", str(Path.home() / ".gemini" / "antigravity" / "brain")))
     conversations, total_turns = extract_conversations(brain_dir, cutoff_start, cutoff_end, cfg)
     if not conversations:
         if not force:
-            save_json(
-                STATE_PATH,
+            save_account_state(
+                acc,
                 {
                     **state,
                     "last_cutoff_iso": cutoff_end.isoformat(timespec="seconds"),
@@ -816,15 +921,17 @@ def prepare_summary_payload(force: bool = True) -> Dict[str, Any]:
         return {
             "should_run": False,
             "reason": "no_new_conversations",
+            "account": acc,
             "window_start": cutoff_start.isoformat(timespec="seconds"),
             "window_end": cutoff_end.isoformat(timespec="seconds"),
         }
 
-    digest_path = write_digest(conversations, cutoff_start, cutoff_end, int(cfg.get("max_total_chars", 40000)), cfg)
-    prompt = build_agent_prompt(digest_path, cutoff_start, cutoff_end, reason, cfg)
+    digest_path = write_digest(conversations, cutoff_start, cutoff_end, int(cfg.get("max_total_chars", 40000)), cfg, acc)
+    prompt = build_agent_prompt(digest_path, cutoff_start, cutoff_end, reason, cfg, acc)
     return {
         "should_run": True,
         "reason": reason,
+        "account": acc,
         "window_start": cutoff_start.isoformat(timespec="seconds"),
         "window_end": cutoff_end.isoformat(timespec="seconds"),
         "conversation_count": len(conversations),
@@ -835,11 +942,12 @@ def prepare_summary_payload(force: bool = True) -> Dict[str, Any]:
     }
 
 
-def prepare_backfill_payload(days_back: int, all_history: bool = False) -> Dict[str, Any]:
+def prepare_backfill_payload(days_back: int, all_history: bool = False, account: Optional[str] = None) -> Dict[str, Any]:
     """Extract unsummarized historical conversations from past N days or all history."""
     cfg = load_json(CONFIG_PATH, {})
     tz = get_local_tz(cfg)
     now_local = datetime.datetime.now(tz)
+    acc = account or fetch_current_account()
     if all_history:
         cutoff_start = datetime.datetime(2000, 1, 1, 0, 0, 0, tzinfo=tz)
         scope_label = "all unsummarized history"
@@ -854,7 +962,7 @@ def prepare_backfill_payload(days_back: int, all_history: bool = False) -> Dict[
     all_convs, total_turns = extract_conversations(brain_dir, cutoff_start, now_local, cfg)
 
     # Skip (logical_day, conversation_id) pairs that already exist in summaries_store.json.
-    store = load_store(cfg)
+    store = load_store(cfg, acc)
     existing_pairs = set()
     for dk, dobj in (store.get("days") or {}).items():
         for e in dobj.get("entries", []):
@@ -862,9 +970,9 @@ def prepare_backfill_payload(days_back: int, all_history: bool = False) -> Dict[
 
     convs = [c for c in all_convs if (c["logical_day"], c["conversation_id"]) not in existing_pairs]
     if not convs:
-        return {"should_run": False, "reason": "no_unsummarized_history"}
+        return {"should_run": False, "reason": "no_unsummarized_history", "account": acc}
 
-    digest_path = write_digest(convs, cutoff_start, now_local, int(cfg.get("max_total_chars", 40000)))
+    digest_path = write_digest(convs, cutoff_start, now_local, int(cfg.get("max_total_chars", 40000)), cfg, acc)
     # Build prompt without advancing the forward watermark (--no-commit).
     tag = cfg.get("summary_tag", "daily-work-summary")
     lang = get_lang(cfg)
@@ -887,11 +995,12 @@ def prepare_backfill_payload(days_back: int, all_history: bool = False) -> Dict[
         f'"last_ts": "...", "last_hm": "YYYY-MM-DD HH:MM", "turn_count": 3, '
         f'"summary": "第一句\\n第二句"}}], "brief_summary": "第一件事\\n第二件事", "cheer_quote": "..."}}}}}}\n\n'
         f"写入成功后执行：\n"
-        f"`{sys.executable} \"{Path(__file__).resolve()}\" --ingest \"{staging_path}\"`"
+        f"`{sys.executable} \"{Path(__file__).resolve()}\" --account \"{acc}\" --ingest \"{staging_path}\"`"
     )
     return {
         "should_run": True,
         "reason": reason_tag,
+        "account": acc,
         "window_start": cutoff_start.isoformat(timespec="seconds"),
         "window_end": now_local.isoformat(timespec="seconds"),
         "conversation_count": len(convs),
@@ -902,9 +1011,10 @@ def prepare_backfill_payload(days_back: int, all_history: bool = False) -> Dict[
     }
 
 
-def regen_day_brief(day_key: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+def regen_day_brief(day_key: str, cfg: Dict[str, Any], account: Optional[str] = None) -> Dict[str, Any]:
     """Regenerate only brief_summary for a single logical day from its existing entries."""
-    store = load_store(cfg)
+    acc = account or fetch_current_account()
+    store = load_store(cfg, acc)
     day_obj = (store.get("days") or {}).get(day_key)
     if not day_obj or not day_obj.get("entries"):
         return {"status": "empty", "message": f"{day_key} 暂无已总结的对话条目。"}
@@ -953,7 +1063,7 @@ def regen_day_brief(day_key: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
         with urllib.request.urlopen(req, timeout=90) as resp:
             resp_json = json.loads(resp.read().decode("utf-8"))
         new_brief = resp_json["choices"][0]["message"]["content"].strip()
-        ingest_day_brief(day_key, new_brief, cfg)
+        ingest_day_brief(day_key, new_brief, cfg, acc)
         return {"status": "done", "logical_day": day_key}
 
     brief_src = BASE_DIR / "latest_brief_source.md"
@@ -970,14 +1080,15 @@ def regen_day_brief(day_key: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
         f"要求：{brief_rule}\n\n"
         f"请将结果写为合法 JSON 到 `{staging}`，格式：`{{\"logical_day\": \"{day_key}\", \"brief_summary\": \"第一件事\\n第二件事\"}}`\n\n"
         f"写入成功后执行：\n"
-        f"1) `{sys.executable} \"{Path(__file__).resolve()}\" --ingest-brief \"{staging}\"`{archive_step}"
+        f"1) `{sys.executable} \"{Path(__file__).resolve()}\" --account \"{acc}\" --ingest-brief \"{staging}\"`{archive_step}"
     )
     trigger_agent_conversation(prompt, tag)
     return {"status": "ok", "logical_day": day_key}
 
 
-def ingest_day_brief(day_key: str, new_brief: str, cfg: Dict[str, Any]) -> None:
-    store = load_store(cfg)
+def ingest_day_brief(day_key: str, new_brief: str, cfg: Dict[str, Any], account: Optional[str] = None) -> None:
+    acc = account or fetch_current_account()
+    store = load_store(cfg, acc)
     day_obj = (store.get("days") or {}).get(day_key)
     if not day_obj:
         return
@@ -990,8 +1101,8 @@ def ingest_day_brief(day_key: str, new_brief: str, cfg: Dict[str, Any]) -> None:
     now_iso = datetime.datetime.now(get_local_tz(cfg)).isoformat(timespec="seconds")
     store["updated_at"] = now_iso
     store["last_ingest"] = {"ts": now_iso, "days": [day_key], "entry_count": 1, "kind": "brief"}
-    export_day_markdown(day_key, day_obj, resolve_workspace_dir(cfg))
-    save_json(get_store_path(cfg), store)
+    export_day_markdown(day_key, day_obj, resolve_workspace_dir(cfg, acc))
+    save_json(get_store_path(cfg, acc), store)
 
 
 def iso_week_key(day_str: str) -> str:
@@ -1045,13 +1156,14 @@ def collect_period_days(store: Dict[str, Any], kind: str, period_key: str) -> Li
     return matched
 
 
-def ingest_period_summary(kind: str, period_key: str, summary_text: str, cfg: Dict[str, Any]) -> None:
+def ingest_period_summary(kind: str, period_key: str, summary_text: str, cfg: Dict[str, Any], account: Optional[str] = None) -> None:
     if kind not in ("weekly", "monthly") or not period_key:
         return
     clean = (summary_text or "").strip()
     if not clean:
         return
-    store = load_store(cfg)
+    acc = account or fetch_current_account()
+    store = load_store(cfg, acc)
     matched = collect_period_days(store, kind, period_key)
     start_d, end_d = period_date_range(kind, period_key)
     now_iso = datetime.datetime.now(get_local_tz(cfg)).isoformat(timespec="seconds")
@@ -1071,14 +1183,15 @@ def ingest_period_summary(kind: str, period_key: str, summary_text: str, cfg: Di
     bucket[period_key] = period_obj
     store["updated_at"] = now_iso
     store["last_ingest"] = {"ts": now_iso, "days": [period_key], "entry_count": 1, "kind": kind}
-    export_period_markdown(kind, period_obj, resolve_workspace_dir(cfg))
-    save_json(get_store_path(cfg), store)
+    export_period_markdown(kind, period_obj, resolve_workspace_dir(cfg, acc))
+    save_json(get_store_path(cfg, acc), store)
 
 
-def generate_period_summary(kind: str, period_key: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+def generate_period_summary(kind: str, period_key: str, cfg: Dict[str, Any], account: Optional[str] = None) -> Dict[str, Any]:
     if kind not in ("weekly", "monthly"):
         return {"status": "error", "message": "无效的周期类型。"}
-    store = load_store(cfg)
+    acc = account or fetch_current_account()
+    store = load_store(cfg, acc)
     matched = collect_period_days(store, kind, period_key)
     if not matched:
         return {"status": "empty", "message": f"{period_key} 暂无已总结的日报数据。"}
@@ -1143,7 +1256,7 @@ def generate_period_summary(kind: str, period_key: str, cfg: Dict[str, Any]) -> 
         with urllib.request.urlopen(req, timeout=90) as resp:
             resp_json = json.loads(resp.read().decode("utf-8"))
         summary_text = resp_json["choices"][0]["message"]["content"].strip()
-        ingest_period_summary(kind, period_key, summary_text, cfg)
+        ingest_period_summary(kind, period_key, summary_text, cfg, acc)
         return {"status": "done", "kind": kind, "key": period_key}
 
     src_path = BASE_DIR / "latest_period_source.md"
@@ -1160,13 +1273,13 @@ def generate_period_summary(kind: str, period_key: str, cfg: Dict[str, Any]) -> 
         f"要求：{rule}\n\n"
         f"请将结果写为合法 JSON 到 `{staging}`，格式：`{{\"kind\": \"{kind}\", \"key\": \"{period_key}\", \"summary\": \"第一条\\n第二条\"}}`\n\n"
         f"写入成功后执行：\n"
-        f"1) `{sys.executable} \"{Path(__file__).resolve()}\" --ingest-period \"{staging}\"`{archive_step}"
+        f"1) `{sys.executable} \"{Path(__file__).resolve()}\" --account \"{acc}\" --ingest-period \"{staging}\"`{archive_step}"
     )
     trigger_agent_conversation(prompt, tag)
     return {"status": "ok", "kind": kind, "key": period_key}
 
 
-def check_and_run_auto_weekly(cfg: Dict[str, Any]) -> Dict[str, Any]:
+def check_and_run_auto_weekly(cfg: Dict[str, Any], account: Optional[str] = None) -> Dict[str, Any]:
     if not cfg.get("enable_auto_weekly", False):
         return {"triggered": False, "reason": "disabled"}
     tz = get_local_tz(cfg)
@@ -1179,7 +1292,8 @@ def check_and_run_auto_weekly(cfg: Dict[str, Any]) -> Dict[str, Any]:
     if now_local < monday_target:
         return {"triggered": False, "reason": "waiting_for_monday_target_time"}
 
-    state = load_json(STATE_PATH, {})
+    acc = account or fetch_current_account()
+    state = load_account_state(acc)
     last_cutoff_raw = state.get("last_cutoff_iso")
     if not last_cutoff_raw:
         return {"triggered": False, "reason": "waiting_for_monday_daily_summary"}
@@ -1192,7 +1306,7 @@ def check_and_run_auto_weekly(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
     prev_week_date = today - datetime.timedelta(days=7)
     prev_week_key = iso_week_key(prev_week_date.isoformat())
-    store = load_store(cfg)
+    store = load_store(cfg, acc)
     existing = ((store.get("periods") or {}).get("weekly") or {}).get(prev_week_key)
     if existing and (existing.get("summary") or "").strip():
         return {"triggered": False, "reason": "already_exists", "key": prev_week_key}
@@ -1211,9 +1325,9 @@ def check_and_run_auto_weekly(cfg: Dict[str, Any]) -> Dict[str, Any]:
 
     state["auto_weekly_triggered_key"] = prev_week_key
     state["auto_weekly_triggered_at"] = now_local.isoformat(timespec="seconds")
-    save_json(STATE_PATH, state)
-    res = generate_period_summary("weekly", prev_week_key, cfg)
-    return {"triggered": True, "key": prev_week_key, "result": res}
+    save_account_state(acc, state)
+    res = generate_period_summary("weekly", prev_week_key, cfg, acc)
+    return {"triggered": True, "key": prev_week_key, "account": acc, "result": res}
 
 
 def main() -> int:
@@ -1228,6 +1342,7 @@ def main() -> int:
     parser.add_argument("--period-key", metavar="KEY", help="Target period key (YYYY-WXX or YYYY-MM).")
     parser.add_argument("--ingest-period", metavar="JSON_FILE", help="Ingest generated weekly/monthly summary JSON.")
     parser.add_argument("--check-auto-weekly", action="store_true", help="Auto-generate previous week's summary if enabled and missing.")
+    parser.add_argument("--account", metavar="EMAIL", help="Explicit Antigravity account email/key.")
     parser.add_argument("--ingest", metavar="JSON_FILE", help="Ingest AI summary JSON into store & MD.")
     parser.add_argument("--commit", metavar="ISO_TS", help="Advance watermark timestamp.")
     parser.add_argument("--archive-self", action="store_true", help="Archive current ANTIGRAVITY_CONVERSATION_ID.")
@@ -1235,6 +1350,7 @@ def main() -> int:
 
     cfg = load_json(CONFIG_PATH, {})
     tz = get_local_tz(cfg)
+    acc = (args.account or "").strip() or fetch_current_account()
 
     if args.archive_self:
         archive_current_conversation()
@@ -1242,52 +1358,54 @@ def main() -> int:
 
     if args.ingest_brief:
         data = load_json(Path(args.ingest_brief), {})
-        ingest_day_brief(str(data.get("logical_day", "")), str(data.get("brief_summary", "")), cfg)
+        ingest_day_brief(str(data.get("logical_day", "")), str(data.get("brief_summary", "")), cfg, acc)
         print(f"Ingested brief: {data.get('logical_day', '')}")
         return 0
 
     if args.ingest_period:
         data = load_json(Path(args.ingest_period), {})
-        ingest_period_summary(str(data.get("kind", "")), str(data.get("key", "")), str(data.get("summary", "")), cfg)
+        ingest_period_summary(str(data.get("kind", "")), str(data.get("key", "")), str(data.get("summary", "")), cfg, acc)
         print(f"Ingested period: {data.get('kind', '')} {data.get('key', '')}")
         return 0
 
     if args.period_kind and args.period_key:
-        res = generate_period_summary(args.period_kind, args.period_key.strip(), cfg)
+        res = generate_period_summary(args.period_kind, args.period_key.strip(), cfg, acc)
         print(json.dumps(res, ensure_ascii=False))
         return 0
 
     if args.check_auto_weekly:
-        res = check_and_run_auto_weekly(cfg)
+        res = check_and_run_auto_weekly(cfg, acc)
         print(json.dumps(res, ensure_ascii=False))
         return 0
 
     if args.regen_brief:
-        res = regen_day_brief(args.regen_brief.strip(), cfg)
+        res = regen_day_brief(args.regen_brief.strip(), cfg, acc)
         print(json.dumps(res, ensure_ascii=False))
         return 0
 
     if args.ingest:
         data = load_json(Path(args.ingest), {})
-        days = upsert_summary_results(data, cfg)
+        days = upsert_summary_results(data, cfg, acc)
         print(f"Ingested days: {', '.join(days)}")
         return 0
 
     if args.commit:
         cutoff_dt = parse_iso_dt(args.commit, tz).astimezone(tz)
-        save_json(
-            STATE_PATH,
+        acc_state = load_account_state(acc)
+        save_account_state(
+            acc,
             {
+                **acc_state,
                 "last_cutoff_iso": cutoff_dt.isoformat(timespec="seconds"),
                 "last_summary_date": cutoff_dt.date().isoformat(),
                 "updated_at": datetime.datetime.now(tz).isoformat(timespec="seconds"),
             },
         )
-        print(f"Committed watermark: {cutoff_dt.isoformat(timespec='seconds')}")
+        print(f"Committed watermark ({acc}): {cutoff_dt.isoformat(timespec='seconds')}")
         return 0
 
     if args.backfill_all or args.backfill_days > 0:
-        payload = prepare_backfill_payload(args.backfill_days, all_history=bool(args.backfill_all))
+        payload = prepare_backfill_payload(args.backfill_days, all_history=bool(args.backfill_all), account=acc)
         if not payload.get("should_run"):
             if args.extract_only:
                 print(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -1301,13 +1419,15 @@ def main() -> int:
                 parse_iso_dt(payload["window_start"], tz).astimezone(tz),
                 parse_iso_dt(payload["window_end"], tz).astimezone(tz),
                 cfg,
+                account=acc,
+                advance_watermark=False,
             )
             print(f"Backfilled days via API: {', '.join(days)}")
             return 0
         trigger_agent_conversation(payload["prompt"], payload["tag"])
         return 0
 
-    payload = prepare_summary_payload(force=bool(args.force or args.extract_only))
+    payload = prepare_summary_payload(force=bool(args.force or args.extract_only), account=acc)
     if not payload.get("should_run"):
         if args.extract_only:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
@@ -1323,6 +1443,8 @@ def main() -> int:
             parse_iso_dt(payload["window_start"], tz).astimezone(tz),
             parse_iso_dt(payload["window_end"], tz).astimezone(tz),
             cfg,
+            account=acc,
+            advance_watermark=True,
         )
         print(f"Third-party API summarized days: {', '.join(days)}")
         return 0
